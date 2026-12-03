@@ -189,14 +189,14 @@
           <label>Teknisi</label>
           <select id="edit-teknisi">
             <option value="CEO">CEO</option>
-            <option value="UJANG">UJANG</option>
+            <option value="UJANG" id="technicianUjangOption">UJANG</option>
           </select>
         </div>
         <div>
           <label>Sumber Pelanggan</label>
           <select id="edit-sumber-pelanggan">
             <option value="CEO">Pelanggan CEO</option>
-            <option value="UJANG">Pelanggan UJANG</option>
+            <option value="UJANG" id="customerUjangOption">Pelanggan UJANG</option>
           </select>
           <small class="field-help" id="sumberHelp">Dipakai untuk menentukan persentase jika teknisi UJANG.</small>
         </div>
@@ -226,10 +226,10 @@
 
       <div class="split-preview">
         <div><span>Dasar Bagi Hasil</span><strong id="preview-bagi-hasil">Rp 0</strong><small>Total service tanpa transport dikurangi modal sparepart</small></div>
-        <div><span>Bagian UJANG</span><strong id="preview-ujang">Rp 0</strong><small id="preview-ujang-pct">0%</small></div>
+        <div><span id="partnerShareLabel">Bagian UJANG</span><strong id="preview-ujang">Rp 0</strong><small id="preview-ujang-pct">0%</small></div>
         <div><span>Bagian CEO</span><strong id="preview-ceo">Rp 0</strong><small id="preview-ceo-pct">100%</small></div>
       </div>
-      <div class="split-note"><i class="fa-solid fa-circle-info"></i><span>Jika teknisi <b>UJANG</b>: pelanggan UJANG = 65% UJANG / 35% CEO; pelanggan CEO = 50% UJANG / 50% CEO. Jika teknisi CEO, tidak ada pembagian dengan UJANG.</span></div>
+      <div class="split-note"><i class="fa-solid fa-circle-info"></i><span id="splitNoteText">Skema bagi hasil mitra mengikuti pengaturan yang berlaku untuk transaksi baru.</span></div>
     </section>
 
     <section class="form-section">
@@ -307,6 +307,7 @@
 <script src="js/supabase.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/role_guard.js"></script>
+<script src="js/service-collaboration.js"></script>
 <script src="js/dapur.js"></script>
   
 <!-- TANGGAL OTOMATIS -->

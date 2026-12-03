@@ -60,6 +60,114 @@ let summaryExpenseData = [];
 
 let filteredIncomeData = [];
 let filteredExpenseData = [];
+let collaborationSettingsHistory = [];
+
+async function loadCollaborationSettings(){
+    const { data, error } = await client
+        .from("service_collaboration_settings")
+        .select("*")
+        .order("effective_at", { ascending: true })
+        .order("id", { ascending: true });
+
+    if(error) throw error;
+    if(!data?.length) throw new Error("Belum ada pengaturan kolaborasi.");
+
+    collaborationSettingsHistory = data;
+    updateCollaborationLabels();
+}
+
+function updateCollaborationLabels(){
+    const settings = collaborationSettingsHistory[collaborationSettingsHistory.length - 1];
+    if(!settings) return;
+
+    const partnerName = String(settings.partner_name || "UJANG");
+    document.querySelectorAll("[data-partner-name]").forEach(el => {
+        el.textContent = partnerName;
+    });
+
+    const scheme = document.getElementById("partnerShareScheme");
+    if(scheme){
+        const partnerPercent = Number(settings.partner_source_partner_percent);
+        const ceoCustomerPercent = Number(settings.partner_source_ceo_percent);
+        scheme.textContent = `Pelanggan ${partnerName}: ${partnerPercent}% ${partnerName} / ${100 - partnerPercent}% CEO • Pelanggan CEO: ${ceoCustomerPercent}% ${partnerName} / ${100 - ceoCustomerPercent}% CEO. Pengaturan baru hanya berlaku pada transaksi baru; transaksi lama memakai snapshot historisnya.`;
+    }
+
+    const partnerShare = document.getElementById("partnerSourcePartnerPercent");
+    const ceoSourceShare = document.getElementById("partnerSourceCeoPercent");
+    const ceoPartnerSourceShare = document.getElementById("ceoSourcePartnerPercent");
+    const ceoCeoSourceShare = document.getElementById("ceoSourceCeoPercent");
+    if(partnerShare) partnerShare.textContent = `${settings.partner_source_partner_percent}%`;
+    if(ceoSourceShare) ceoSourceShare.textContent = `${settings.partner_source_ceo_percent}%`;
+    if(ceoPartnerSourceShare) ceoPartnerSourceShare.textContent = `${100 - Number(settings.partner_source_partner_percent)}%`;
+    if(ceoCeoSourceShare) ceoCeoSourceShare.textContent = `${100 - Number(settings.partner_source_ceo_percent)}%`;
+}
+
+function closePartnerSettingsModal(){
+    const modal = document.getElementById("partnerSettingsModal");
+    if(modal) modal.style.display = "none";
+}
+
+function setupPartnerSettings(){
+    const button = document.getElementById("partnerSettingsBtn");
+    const form = document.getElementById("partnerSettingsForm");
+    const modal = document.getElementById("partnerSettingsModal");
+    const closeButton = document.getElementById("closePartnerSettingsModal");
+    const cancelButton = document.getElementById("cancelPartnerSettings");
+    if(!button || !form || !modal) return;
+
+    button.addEventListener("click", ()=>{
+        const current = collaborationSettingsHistory[collaborationSettingsHistory.length - 1];
+        if(!current) return;
+        document.getElementById("partnerSettingName").value = current.partner_name;
+        document.getElementById("partnerSettingPartnerSource").value = current.partner_source_partner_percent;
+        document.getElementById("partnerSettingCeoSource").value = current.partner_source_ceo_percent;
+        modal.style.display = "flex";
+    });
+
+    const close = closePartnerSettingsModal;
+    closeButton?.addEventListener("click", close);
+    cancelButton?.addEventListener("click", close);
+    modal.addEventListener("click", event => {
+        if(event.target === modal) close();
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if(!form.reportValidity()) return;
+
+        const saveButton = document.getElementById("savePartnerSettings");
+        const { data: { user }, error: userError } = await client.auth.getUser();
+        if(userError){
+            alert("Tidak dapat memverifikasi admin: " + userError.message);
+            return;
+        }
+
+        if(saveButton) saveButton.disabled = true;
+        const { data, error } = await client
+            .from("service_collaboration_settings")
+            .insert({
+                partner_name: document.getElementById("partnerSettingName").value.trim(),
+                partner_source_partner_percent: Number(document.getElementById("partnerSettingPartnerSource").value),
+                partner_source_ceo_percent: Number(document.getElementById("partnerSettingCeoSource").value),
+                created_by: user?.id || null
+            })
+            .select("*")
+            .single();
+        if(saveButton) saveButton.disabled = false;
+
+        if(error){
+            alert("Gagal menyimpan pengaturan mitra: " + error.message);
+            return;
+        }
+
+        collaborationSettingsHistory.push(data);
+        collaborationSettingsHistory.sort((a, b) => Date.parse(a.effective_at) - Date.parse(b.effective_at) || Number(a.id) - Number(b.id));
+        updateCollaborationLabels();
+        close();
+        await loadFinance();
+        alert("Pengaturan mitra tersimpan. Transaksi baru akan memakai pengaturan ini; transaksi lama tidak diubah.");
+    });
+}
 
 /* Tab rekap khusus dari tabel expenses. Tidak menambah pengeluaran baru / tidak double count. */
 const normalizeExpenseCategory = value => String(value || "").trim().toLowerCase();
@@ -105,6 +213,13 @@ document.addEventListener("DOMContentLoaded", async ()=>{
     }
 
     await checkFinanceAccess();
+    try{
+        await loadCollaborationSettings();
+    }catch(settingsError){
+        console.error("Gagal memuat pengaturan kolaborasi:", settingsError);
+        alert("Pengaturan kolaborasi tidak dapat dimuat. Pastikan migrasi database sudah diterapkan. " + (settingsError.message || ""));
+        return;
+    }
 
     const tanggalEl = document.getElementById("tanggalOtomatis");
 
@@ -120,6 +235,7 @@ document.addEventListener("DOMContentLoaded", async ()=>{
     }
 
     setupTabs();
+    setupPartnerSettings();
     setupFilters();
     setupExpenseForm();
     setupKasbonNames();
@@ -242,12 +358,9 @@ function getUjangShare(row){
         : Number(storedDasar || 0);
 
     const sumber = String(row?.sumber_pelanggan || "CEO").toUpperCase();
-    const persenUjang = row?.persen_ujang === null || row?.persen_ujang === undefined
-        ? (sumber === "UJANG" ? 65 : 50)
-        : Number(row.persen_ujang || 0);
-    const persenCeo = row?.persen_ceo === null || row?.persen_ceo === undefined
-        ? (100 - persenUjang)
-        : Number(row.persen_ceo || 0);
+    const percentages = window.serviceCollaboration.getPercentages(row, collaborationSettingsHistory);
+    const persenUjang = percentages.persenUjang;
+    const persenCeo = percentages.persenCeo;
 
     const bagianUjang = row?.bagian_ujang === null || row?.bagian_ujang === undefined
         ? Math.round(dasar * persenUjang / 100)
@@ -256,7 +369,18 @@ function getUjangShare(row){
         ? Math.round(dasar * persenCeo / 100)
         : Number(row.bagian_ceo || 0);
 
-    return { total, transport, modalSparepart, dasar, sumber, persenUjang, persenCeo, bagianUjang, bagianCeo };
+    return {
+        total,
+        transport,
+        modalSparepart,
+        dasar,
+        sumber,
+        persenUjang,
+        persenCeo,
+        bagianUjang,
+        bagianCeo,
+        partnerName: percentages.partnerName
+    };
 }
 
 function updateUjangSummary(rows = []){
@@ -965,7 +1089,8 @@ else if(currentTab === "ujang"){
     tbody.innerHTML = "";
 
     if(!ujang.length){
-        tbody.innerHTML = `<tr><td colspan="16" class="empty-ujang">Belum ada service selesai yang dikerjakan UJANG pada periode ini.</td></tr>`;
+        const partnerName = collaborationSettingsHistory[collaborationSettingsHistory.length - 1]?.partner_name || "mitra";
+        tbody.innerHTML = `<tr><td colspan="17" class="empty-ujang">Belum ada transaksi kolaborasi pada periode ini. Mitra aktif: ${window.serviceCollaboration.escapeHtml(partnerName)}.</td></tr>`;
         return;
     }
 
@@ -981,9 +1106,10 @@ else if(currentTab === "ujang"){
         tbody.innerHTML += `
         <tr>
             <td>${(currentPage - 1) * pageSize + i + 1}</td>
+            <td>${window.serviceCollaboration.escapeHtml(calc.partnerName)}</td>
             <td class="ujang-customer"><strong>${row.nama || "-"}</strong></td>
             <td>${perangkat}</td>
-            <td><span class="source-badge ${sourceClass}">${calc.sumber}</span></td>
+            <td><span class="source-badge ${sourceClass}">${calc.sumber === "UJANG" ? window.serviceCollaboration.escapeHtml(calc.partnerName) : "CEO"}</span></td>
             <td>${row.tanggal_selesai ? new Date(row.tanggal_selesai).toLocaleDateString("id-ID") : "-"}</td>
             <td>${rupiah(calc.total)}</td>
             <td>${rupiah(calc.transport)}</td>
@@ -1694,7 +1820,8 @@ function renderUjangReceiptHistory(row){
 }
 function openUjangReceiptModal(orderId){
  const row=getUjangReceiptRow(orderId); if(!row)return; const calc=getUjangShare(row); const received=Number(row._ujang_received||0); const remaining=Math.max(0,calc.bagianUjang-received);
- document.getElementById("ujangReceiptOrderId").value=row.id; document.getElementById("ujangReceiptTitle").textContent=`Penerimaan · ${row.nama||"Order #"+row.id}`;
+ document.getElementById("ujangReceiptOrderId").value=row.id; document.getElementById("ujangReceiptTitle").textContent=`Penerimaan ${calc.partnerName} · ${row.nama||"Order #"+row.id}`;
+ document.querySelectorAll("[data-receipt-partner-name]").forEach(el=>{el.textContent=calc.partnerName;});
  document.getElementById("receiptHakUjang").textContent=rupiah(calc.bagianUjang); document.getElementById("receiptAlready").textContent=rupiah(received); document.getElementById("receiptRemaining").textContent=rupiah(remaining);
  document.getElementById("ujangReceiptAmount").value=remaining>0?remaining:""; document.getElementById("ujangReceiptAmount").max=remaining; document.getElementById("ujangReceiptDate").value=receiptDateLocal(); document.getElementById("ujangReceiptMethod").value="TRANSFER"; document.getElementById("ujangReceiptNote").value="";
  renderUjangReceiptHistory(row); const btn=document.getElementById("saveUjangReceipt"); if(btn)btn.disabled=remaining<=0; document.getElementById("ujangReceiptModal").style.display="flex";
@@ -1702,7 +1829,7 @@ function openUjangReceiptModal(orderId){
 function closeUjangReceiptModal(){const m=document.getElementById("ujangReceiptModal");if(m)m.style.display="none";}
 async function saveUjangReceipt(){
  const orderId=document.getElementById("ujangReceiptOrderId")?.value; const row=getUjangReceiptRow(orderId); if(!row)return; const calc=getUjangShare(row); const already=Number(row._ujang_received||0); const remaining=Math.max(0,calc.bagianUjang-already); const amount=Number(document.getElementById("ujangReceiptAmount")?.value||0);
- if(amount<=0){alert("Nominal diterima harus lebih dari 0.");return;} if(amount>remaining){alert(`Nominal melebihi sisa Hak UJANG. Maksimal ${rupiah(remaining)}.`);return;}
+ if(amount<=0){alert("Nominal diterima harus lebih dari 0.");return;} if(amount>remaining){alert(`Nominal melebihi sisa Hak ${calc.partnerName}. Maksimal ${rupiah(remaining)}.`);return;}
  const date=document.getElementById("ujangReceiptDate")?.value; const method=document.getElementById("ujangReceiptMethod")?.value||"TRANSFER"; const note=document.getElementById("ujangReceiptNote")?.value?.trim()||null; const {data:{user}}=await client.auth.getUser();
  const payload={service_order_id:Number(orderId),amount,received_at:date?new Date(date).toISOString():new Date().toISOString(),method,note,created_by:user?.id||null}; const btn=document.getElementById("saveUjangReceipt"); if(btn)btn.disabled=true;
  const {error}=await client.from("ujang_receipts").insert(payload); if(btn)btn.disabled=false; if(error){console.error(error);alert("Gagal mencatat penerimaan UJANG: "+error.message);return;} closeUjangReceiptModal(); await loadFinance();

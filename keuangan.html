@@ -14,7 +14,8 @@
 <script src="js/supabase.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/role_guard.js"></script>
-<script defer src="js/keuangan.js?v=20261005-expense-tabs1"></script>
+<script defer src="js/service-collaboration.js"></script>
+<script defer src="js/keuangan.js?v=20261203-partner-settings"></script>
 
   <style>
     .expense-special-summary{margin:0 0 18px;}
@@ -62,7 +63,7 @@
         <div>
           <span class="hero-badge"><i class="fa-solid fa-chart-pie"></i> KEUANGAN SERVICE</span>
           <h1>Ringkasan Keuangan <span>CEO Service</span></h1>
-          <p>Keuangan Service HP CEO dipisahkan dari hak UJANG, service Laptop & Drone agar rekap lini perangkat non-HP tetap terpisah dari Service HP CEO.</p>
+          <p>Keuangan Service HP CEO dipisahkan dari hak mitra kolaborasi, service Laptop & Drone agar rekap lini perangkat non-HP tetap terpisah dari Service HP CEO.</p>
         </div>
         <div class="hero-side">
           <div class="hero-date"><i class="fa-regular fa-calendar"></i><span id="tanggalOtomatis">Memuat tanggal...</span></div>
@@ -140,7 +141,7 @@
           <button class="tab" data-tab="kasbon"><i class="fa-solid fa-hand-holding-dollar"></i> Kasbon</button>
           <button class="tab" data-tab="debt"><i class="fa-solid fa-hand-holding-dollar"></i> Piutang</button>
           <button class="tab" data-tab="laptop"><i class="fa-solid fa-laptop"></i> Laptop & Drone</button>
-          <button class="tab tab-ujang" data-tab="ujang"><i class="fa-solid fa-user-gear"></i> UJANG</button>
+          <button class="tab tab-ujang" data-tab="ujang"><i class="fa-solid fa-user-gear"></i> Kolaborasi</button>
         </div>
 
         <div class="table-toolbar">
@@ -158,7 +159,7 @@
         <div class="table-area">
           <div id="incomeTableWrapper" class="table-wrapper">
             <table class="admin-table"><thead><tr>
-              <th>No</th><th>Nama</th><th>Alamat</th><th>Metode</th><th>Tanggal Masuk</th><th>Status</th><th>Tanggal Selesai</th><th>Sparepart</th><th>Dibayar Pelanggan</th><th>Hak UJANG</th><th>Pemasukan CEO</th><th>Sisa</th><th>Total</th>
+              <th>No</th><th>Nama</th><th>Alamat</th><th>Metode</th><th>Tanggal Masuk</th><th>Status</th><th>Tanggal Selesai</th><th>Sparepart</th><th>Dibayar Pelanggan</th><th>Hak Mitra</th><th>Pemasukan CEO</th><th>Sisa</th><th>Total</th>
             </tr></thead><tbody id="incomeTable"><tr><td colspan="13">Memuat data...</td></tr></tbody></table>
           </div>
 
@@ -252,24 +253,24 @@
 
           <div id="ujangTableWrapper" class="ujang-section" style="display:none;">
             <div class="ujang-heading">
-              <div><span class="eyebrow">KOLABORASI TEKNISI</span><h3>Rekap Pekerjaan UJANG</h3><p>Ringkasan pembagian hasil untuk unit yang dikerjakan UJANG.</p></div>
-              <div class="ujang-badge"><i class="fa-solid fa-handshake"></i> CEO × UJANG</div>
+              <div><span class="eyebrow">KOLABORASI TEKNISI</span><h3>Rekap Pekerjaan Mitra</h3><p>Riwayat pembagian hasil untuk semua transaksi kolaborasi.</p></div>
+              <div class="device-heading-actions"><button type="button" class="btn btn-soft" id="partnerSettingsBtn"><i class="fa-solid fa-sliders"></i> Pengaturan Mitra</button><div class="ujang-badge"><i class="fa-solid fa-handshake"></i> CEO × Mitra</div></div>
             </div>
 
             <div class="ujang-summary-grid">
-              <div class="ujang-summary-card"><div class="ujang-card-icon"><i class="fa-solid fa-mobile-screen-button"></i></div><div><span>Unit Selesai</span><strong id="ujangTotalUnit">0 Unit</strong><small>Service yang dikerjakan UJANG</small></div></div>
+              <div class="ujang-summary-card"><div class="ujang-card-icon"><i class="fa-solid fa-mobile-screen-button"></i></div><div><span>Unit Selesai</span><strong id="ujangTotalUnit">0 Unit</strong><small>Seluruh service kolaborasi pada periode ini</small></div></div>
               <div class="ujang-summary-card"><div class="ujang-card-icon"><i class="fa-solid fa-calculator"></i></div><div><span>Dasar Bagi Hasil</span><strong id="ujangTotalDasar">Rp 0</strong><small>Setelah modal sparepart & transport</small></div></div>
-              <div class="ujang-summary-card ujang-share"><div class="ujang-card-icon"><i class="fa-solid fa-user-gear"></i></div><div><span>Hak UJANG</span><strong id="ujangTotalBagian">Rp 0</strong><small>Akumulasi 65% / 50%</small></div></div>
-              <div class="ujang-summary-card ceo-share"><div class="ujang-card-icon"><i class="fa-solid fa-building"></i></div><div><span>Hak CEO</span><strong id="ceoTotalBagian">Rp 0</strong><small>Akumulasi 35% / 50%</small></div></div>
+              <div class="ujang-summary-card ujang-share"><div class="ujang-card-icon"><i class="fa-solid fa-user-gear"></i></div><div><span>Total Hak Mitra (Riwayat)</span><strong id="ujangTotalBagian">Rp 0</strong><small>Tarif baru — pelanggan mitra <span id="partnerSourcePartnerPercent">60%</span> / CEO <span id="partnerSourceCeoPercent">40%</span></small></div></div>
+              <div class="ujang-summary-card ceo-share"><div class="ujang-card-icon"><i class="fa-solid fa-building"></i></div><div><span>Hak CEO</span><strong id="ceoTotalBagian">Rp 0</strong><small>Tarif baru — pelanggan mitra <span id="ceoSourcePartnerPercent">40%</span> / CEO <span id="ceoSourceCeoPercent">60%</span></small></div></div>
             </div>
 
-            <div class="ujang-receipt-heading"><div><span class="eyebrow">PENERIMAAN HAK UJANG</span><p>Pantau hak yang sudah diterima UJANG dan nominal yang masih belum diterima.</p></div></div>
+            <div class="ujang-receipt-heading"><div><span class="eyebrow">PENERIMAAN HAK <span data-partner-name>UJANG</span></span><p>Pantau hak yang sudah diterima <span data-partner-name>UJANG</span> dan nominal yang masih belum diterima.</p></div></div>
             <div class="ujang-receipt-grid">
-              <div class="ujang-summary-card receipt-done"><div class="ujang-card-icon"><i class="fa-solid fa-circle-check"></i></div><div><span>Sudah Diterima UJANG</span><strong id="ujangTotalReceived">Rp 0</strong><small>Akumulasi penerimaan yang sudah dicatat</small></div></div>
-              <div class="ujang-summary-card receipt-pending"><div class="ujang-card-icon"><i class="fa-solid fa-clock"></i></div><div><span>Belum Diterima UJANG</span><strong id="ujangTotalUnreceived">Rp 0</strong><small>Sisa hak UJANG yang masih harus diberikan</small></div></div>
+              <div class="ujang-summary-card receipt-done"><div class="ujang-card-icon"><i class="fa-solid fa-circle-check"></i></div><div><span>Sudah Diterima <span data-partner-name>UJANG</span></span><strong id="ujangTotalReceived">Rp 0</strong><small>Akumulasi penerimaan yang sudah dicatat</small></div></div>
+              <div class="ujang-summary-card receipt-pending"><div class="ujang-card-icon"><i class="fa-solid fa-clock"></i></div><div><span>Belum Diterima <span data-partner-name>UJANG</span></span><strong id="ujangTotalUnreceived">Rp 0</strong><small>Sisa hak mitra yang masih harus diberikan</small></div></div>
             </div>
 
-            <div class="ujang-info-box"><i class="fa-solid fa-circle-info"></i><div><strong>Skema Kolaborasi UJANG</strong><p>Pelanggan UJANG: <b>65% UJANG / 35% CEO</b> &nbsp;•&nbsp; Pelanggan CEO: <b>50% UJANG / 50% CEO</b>. Pembagian dihitung dari nilai service setelah dikurangi transport dan modal sparepart.</p></div></div>
+            <div class="ujang-info-box"><i class="fa-solid fa-circle-info"></i><div><strong>Skema Kolaborasi <span data-partner-name>UJANG</span></strong><p id="partnerShareScheme">Pengaturan persentase berlaku untuk transaksi baru. Pembagian dihitung dari nilai service setelah dikurangi transport dan modal sparepart.</p></div></div>
 
             <section class="ujang-capital-panel" id="ujangCapitalPanel">
               <div class="ujang-capital-heading">
@@ -289,8 +290,8 @@
 
             <div class="table-wrapper ujang-table-wrap">
               <table class="admin-table ujang-table"><thead><tr>
-                <th>No</th><th>Pelanggan</th><th>Perangkat</th><th>Sumber</th><th>Tgl Selesai</th><th>Total Tagihan</th><th>Transport</th><th>Modal Sparepart</th><th>Dasar Bagi Hasil</th><th>Skema</th><th>Hak UJANG</th><th>Sudah Diterima</th><th>Belum Diterima</th><th>Status</th><th>Bagian CEO</th><th>Aksi</th>
-              </tr></thead><tbody id="ujangTable"><tr><td colspan="16">Memuat data UJANG...</td></tr></tbody></table>
+                <th>No</th><th>Mitra saat transaksi</th><th>Pelanggan</th><th>Perangkat</th><th>Sumber</th><th>Tgl Selesai</th><th>Total Tagihan</th><th>Transport</th><th>Modal Sparepart</th><th>Dasar Bagi Hasil</th><th>Skema</th><th>Hak Mitra</th><th>Sudah Diterima</th><th>Belum Diterima</th><th>Status</th><th>Bagian CEO</th><th>Aksi</th>
+              </tr></thead><tbody id="ujangTable"><tr><td colspan="17">Memuat data kolaborasi...</td></tr></tbody></table>
             </div>
           </div>
         </div>
@@ -319,10 +320,10 @@
 
   <div id="ujangReceiptModal" class="modal">
     <div class="modal-content ujang-receipt-modal">
-      <div class="modal-head"><div><span class="eyebrow">PENERIMAAN HAK UJANG</span><h3 id="ujangReceiptTitle">Catat Penerimaan</h3></div><button type="button" class="modal-close" id="closeUjangReceiptModal"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><div><span class="eyebrow">PENERIMAAN HAK <span data-receipt-partner-name>UJANG</span></span><h3 id="ujangReceiptTitle">Catat Penerimaan</h3></div><button type="button" class="modal-close" id="closeUjangReceiptModal"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="modal-form">
         <input type="hidden" id="ujangReceiptOrderId">
-        <div class="receipt-modal-summary"><div><span>Hak UJANG</span><strong id="receiptHakUjang">Rp 0</strong></div><div><span>Sudah Diterima</span><strong id="receiptAlready">Rp 0</strong></div><div><span>Belum Diterima</span><strong id="receiptRemaining">Rp 0</strong></div></div>
+        <div class="receipt-modal-summary"><div><span>Hak <span data-receipt-partner-name>UJANG</span></span><strong id="receiptHakUjang">Rp 0</strong></div><div><span>Sudah Diterima</span><strong id="receiptAlready">Rp 0</strong></div><div><span>Belum Diterima</span><strong id="receiptRemaining">Rp 0</strong></div></div>
         <label>Nominal Diterima<input type="number" id="ujangReceiptAmount" min="1" step="1" placeholder="Contoh: 400000"></label>
         <div class="modal-grid"><label>Tanggal Diterima<input type="datetime-local" id="ujangReceiptDate"></label><label>Metode<select id="ujangReceiptMethod"><option value="TRANSFER">Transfer</option><option value="TUNAI">Tunai</option><option value="LAINNYA">Lainnya</option></select></label></div>
         <label>Catatan<input type="text" id="ujangReceiptNote" placeholder="Opsional, misalnya Transfer BCA"></label>
@@ -354,6 +355,24 @@
         <div class="kasbon-name-list" id="kasbonNameList"><p>Memuat nama...</p></div>
       </div>
       <div class="modal-actions"><button type="button" class="btn btn-soft" id="closeKasbonNamesModalBottom">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="partnerSettingsModal" class="modal">
+    <div class="modal-content device-finance-modal">
+      <div class="modal-head"><div><span class="eyebrow">KOLABORASI TEKNISI</span><h3 id="partnerSettingsHeading">Pengaturan Mitra</h3></div><button type="button" class="modal-close" id="closePartnerSettingsModal" aria-label="Tutup pengaturan mitra"><i class="fa-solid fa-xmark"></i></button></div>
+      <form id="partnerSettingsForm" aria-labelledby="partnerSettingsHeading">
+        <div class="modal-form">
+          <div class="device-form-info"><i class="fa-solid fa-circle-info"></i><span>Pengaturan yang disimpan hanya berlaku untuk transaksi baru. Persentase dan nama mitra pada transaksi lama tetap mengikuti snapshot historisnya.</span></div>
+          <div class="modal-grid">
+            <label>Nama Mitra<input type="text" id="partnerSettingName" name="partner_name" maxlength="80" autocomplete="name" required></label>
+            <label>Bagian mitra jika pelanggan berasal dari mitra (%)<input type="number" id="partnerSettingPartnerSource" name="partner_source_partner_percent" min="0" max="100" step="0.01" required></label>
+            <label>Bagian mitra jika pelanggan berasal dari CEO (%)<input type="number" id="partnerSettingCeoSource" name="partner_source_ceo_percent" min="0" max="100" step="0.01" required></label>
+          </div>
+          <p>Bagian CEO dihitung otomatis sebagai sisa hingga 100%.</p>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-soft" id="cancelPartnerSettings">Batal</button><button type="submit" class="btn btn-success" id="savePartnerSettings"><i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan</button></div>
+      </form>
     </div>
   </div>
 

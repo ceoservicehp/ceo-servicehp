@@ -39,6 +39,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     applyRolePermission(roleData.role);
 
+    try{
+        await loadCollaborationSettings();
+    }catch(settingsError){
+        console.error("Gagal memuat pengaturan kolaborasi:", settingsError);
+        alert("Pengaturan kolaborasi tidak dapat dimuat. Pastikan migrasi database sudah diterapkan. " + (settingsError.message || ""));
+        return;
+    }
+
     loadOrders();
     loadStoreStatus();
     loadSpareparts();
@@ -74,6 +82,42 @@ let currentDateFilter = "";
 let currentStatFilter = "all";
 let selectedParts = [];
 let ujangCapitalBalance = 0;
+let collaborationSettingsHistory = [];
+let activeServiceOrder = null;
+
+async function loadCollaborationSettings(){
+    const { data, error } = await client
+        .from("service_collaboration_settings")
+        .select("*")
+        .order("effective_at", { ascending: true })
+        .order("id", { ascending: true });
+
+    if(error) throw error;
+    if(!data?.length) throw new Error("Belum ada pengaturan kolaborasi.");
+
+    collaborationSettingsHistory = data;
+    updateCollaborationLabels();
+}
+
+function updateCollaborationLabels(){
+    const currentSettings = collaborationSettingsHistory[collaborationSettingsHistory.length - 1];
+    if(!currentSettings) return;
+    const settings = activeServiceOrder
+        ? window.serviceCollaboration.getSettingsForOrder(activeServiceOrder, collaborationSettingsHistory)
+        : currentSettings;
+    const partnerName = String(activeServiceOrder?.partner_name_snapshot || settings.partner_name);
+    const technicianOption = document.getElementById("technicianUjangOption");
+    const sourceOption = document.getElementById("customerUjangOption");
+    const previewLabel = document.getElementById("partnerShareLabel");
+    const splitNote = document.getElementById("splitNoteText");
+
+    if(technicianOption) technicianOption.textContent = partnerName;
+    if(sourceOption) sourceOption.textContent = `Pelanggan ${partnerName}`;
+    if(previewLabel) previewLabel.textContent = `Bagian ${partnerName}`;
+    if(splitNote){
+        splitNote.textContent = `Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
+    }
+}
 
 async function loadUjangCapitalBalance(){
     const el = document.getElementById("ujang-capital-balance");
@@ -556,6 +600,10 @@ function renderTable(){
     rows.forEach((row,i)=>{
 
     const nomor = (currentPage - 1) * pageSize + i + 1;
+    const technicianName = String(row.teknisi || "CEO").trim().toUpperCase() === "UJANG"
+        ? row.partner_name_snapshot || window.serviceCollaboration.getSettingsForOrder(row, collaborationSettingsHistory).partner_name
+        : row.teknisi || "CEO";
+    const escapedTechnicianName = window.serviceCollaboration.escapeHtml(technicianName);
 
         let statusClass="status-pending";
         if(row.status==="proses") statusClass="status-proses";
@@ -581,7 +629,7 @@ function renderTable(){
             <td><input type="checkbox" class="row-check" data-id="${row.id}"></td>
             <td><span class="row-number">${nomor}</span></td>
             <td><div class="customer-cell"><strong>${row.nama ?? "-"}</strong><small>${row.kategori_perangkat || "Perangkat"}${row.tipe_model ? ` · ${row.tipe_model}` : ""}</small></div></td>
-            <td><span class="technician-badge ${String(row.teknisi || "CEO").toLowerCase()}"><i class="fa-solid fa-user-gear"></i> ${row.teknisi || "CEO"}</span></td>
+            <td><span class="technician-badge ${String(row.teknisi || "CEO").toLowerCase()}"><i class="fa-solid fa-user-gear"></i> ${escapedTechnicianName}</span></td>
             <td><div class="address-cell">${row.alamat ?? "-"}</div></td>
             <td>
                 ${
@@ -765,24 +813,18 @@ function getCollaborationValues(){
     const sumberModal = document.getElementById("edit-sumber-modal-sparepart")?.value || "CEO";
     const total = spare + transport + jasa;
     const dasarBagiHasil = Math.max((total - transport) - modalSparepart, 0);
-
-    let persenUjang = 0;
-    let persenCeo = 100;
-
-    if(teknisi === "UJANG"){
-        if(sumber === "UJANG"){
-            persenUjang = 65;
-            persenCeo = 35;
-        }else{
-            persenUjang = 50;
-            persenCeo = 50;
-        }
-    }
+    const percentages = window.serviceCollaboration.getPercentages(
+        activeServiceOrder,
+        collaborationSettingsHistory,
+        { teknisi, sumber }
+    );
+    const persenUjang = percentages.persenUjang;
+    const persenCeo = percentages.persenCeo;
 
     const bagianUjang = Math.round(dasarBagiHasil * persenUjang / 100);
     const bagianCeo = dasarBagiHasil - bagianUjang;
 
-    return { teknisi, sumber, spare, transport, jasa, total, modalSparepart, sumberModal, dasarBagiHasil, persenUjang, persenCeo, bagianUjang, bagianCeo };
+    return { teknisi, sumber, spare, transport, jasa, total, modalSparepart, sumberModal, dasarBagiHasil, persenUjang, persenCeo, bagianUjang, bagianCeo, partnerName: percentages.partnerName };
 }
 
 function updateCollaborationPreview(){
@@ -796,16 +838,17 @@ function updateCollaborationPreview(){
         sumberEl.disabled = v.teknisi !== "UJANG";
         if(v.teknisi !== "UJANG") sumberEl.value = "CEO";
     }
+    updateCollaborationLabels();
     if(helpEl){
         helpEl.textContent = v.teknisi === "UJANG"
-            ? "Pelanggan UJANG = 65/35, pelanggan CEO = 50/50."
+            ? `${v.sumber === "UJANG" ? v.partnerName : "CEO"} sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO.`
             : "Tidak dipakai karena teknisi adalah CEO.";
     }
 
     const rule = document.getElementById("splitRuleText");
     if(rule){
         rule.textContent = v.teknisi === "UJANG"
-            ? `UJANG ${v.persenUjang}% • CEO ${v.persenCeo}%`
+            ? `${v.partnerName} ${v.persenUjang}% • CEO ${v.persenCeo}%`
             : "Teknisi CEO • CEO 100%";
     }
 
@@ -881,6 +924,7 @@ function initUI(){
         const data=allOrders.find(o=>o.id===id);
         if(!data) return;
 
+        activeServiceOrder = data;
         document.getElementById("edit-id").value=data.id;
         document.getElementById("edit-nama").value=data.nama ?? "";
         document.getElementById("edit-phone").value=data.phone ?? "";
@@ -1070,6 +1114,7 @@ function initUI(){
 
 /* ================= UPDATE DATABASE ================= */
 const existingData = allOrders.find(o => o.id === id);
+const collaboration = getCollaborationValues();
 
 // 🔥 TAMBAHKAN INI
 const newStatus = document.getElementById("edit-status").value;
@@ -1112,6 +1157,12 @@ const { error } = await client
       sumber_pelanggan: document.getElementById("edit-teknisi").value === "UJANG"
         ? (document.getElementById("edit-sumber-pelanggan").value || "CEO")
         : "CEO",
+      partner_name_snapshot: collaboration.partnerName,
+      bagi_hasil_dasar: collaboration.dasarBagiHasil,
+      persen_ujang: collaboration.persenUjang,
+      persen_ceo: collaboration.persenCeo,
+      bagian_ujang: collaboration.bagianUjang,
+      bagian_ceo: collaboration.bagianCeo,
       modal_sparepart: parseRupiah(document.getElementById("edit-modal-sparepart").value || "0"),
       sumber_modal_sparepart: document.getElementById("edit-sumber-modal-sparepart").value || "CEO",
       ekspedisi: document.getElementById("edit-ekspedisi").value || null,

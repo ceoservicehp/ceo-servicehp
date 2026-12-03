@@ -1,0 +1,80 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const collaboration = require("./service-collaboration.js");
+
+const firstSettings = {
+    partner_name: "UJANG",
+    partner_source_partner_percent: 60,
+    partner_source_ceo_percent: 40,
+    effective_at: "2026-12-01T00:00:00.000Z"
+};
+const laterSettings = {
+    partner_name: "Mitra Baru",
+    partner_source_partner_percent: 55,
+    partner_source_ceo_percent: 35,
+    effective_at: "2026-12-10T00:00:00.000Z"
+};
+
+test("uses the settings version effective when the service order was created", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "CEO"
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 40);
+    assert.equal(percentages.persenCeo, 60);
+    assert.equal(percentages.partnerName, "UJANG");
+});
+
+test("applies the partner-origin percentage and gives the remainder to CEO", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG"
+    }, [firstSettings]);
+
+    assert.equal(percentages.persenUjang, 60);
+    assert.equal(percentages.persenCeo, 40);
+});
+
+test("keeps historical defaults for orders predating settings history", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-11-30T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG"
+    }, [firstSettings]);
+
+    assert.equal(percentages.persenUjang, 65);
+    assert.equal(percentages.persenCeo, 35);
+});
+
+test("uses saved transaction percentages and partner name over later settings", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 62,
+        persen_ceo: 38,
+        partner_name_snapshot: "UJANG"
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 62);
+    assert.equal(percentages.persenCeo, 38);
+    assert.equal(percentages.partnerName, "UJANG");
+});
+
+test("uses the historical settings rate when an order's source is deliberately changed", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 60,
+        persen_ceo: 40
+    }, [firstSettings, laterSettings], { sumber: "CEO" });
+
+    assert.equal(percentages.persenUjang, 40);
+    assert.equal(percentages.persenCeo, 60);
+});
