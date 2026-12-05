@@ -97,6 +97,7 @@ async function loadCollaborationSettings(){
 
     collaborationSettingsHistory = data;
     updateCollaborationLabels();
+    if(activeServiceOrder) updateCollaborationPreview();
 }
 
 function updateCollaborationLabels(){
@@ -117,6 +118,22 @@ function updateCollaborationLabels(){
     if(splitNote){
         splitNote.textContent = `Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
     }
+}
+
+function refreshCollaborationSettingsIfVisible(){
+    if(document.visibilityState !== "visible") return;
+    loadCollaborationSettings().catch(error => {
+        console.error("Gagal memperbarui pengaturan kolaborasi:", error);
+    });
+}
+
+function initCollaborationSettingsSync(){
+    window.addEventListener("storage", event => {
+        if(event.key === "service-collaboration-settings-updated"){
+            refreshCollaborationSettingsIfVisible();
+        }
+    });
+    document.addEventListener("visibilitychange", refreshCollaborationSettingsIfVisible);
 }
 
 async function loadUjangCapitalBalance(){
@@ -873,6 +890,8 @@ function updateCollaborationPreview(){
 
 /* ================= INIT ================= */
 function initUI(){
+
+    initCollaborationSettingsSync();
 
     document.getElementById("btnOpen").onclick=()=>setStore(true);
     document.getElementById("btnClose").onclick=()=>setStore(false);

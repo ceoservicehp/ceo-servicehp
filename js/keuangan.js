@@ -163,6 +163,11 @@ function setupPartnerSettings(){
         collaborationSettingsHistory.push(data);
         collaborationSettingsHistory.sort((a, b) => Date.parse(a.effective_at) - Date.parse(b.effective_at) || Number(a.id) - Number(b.id));
         updateCollaborationLabels();
+        try{
+            localStorage.setItem("service-collaboration-settings-updated", String(data.id));
+        }catch(storageError){
+            console.error("Tidak dapat memberi tahu tab Dapur tentang pengaturan baru:", storageError);
+        }
         close();
         await loadFinance();
         alert("Pengaturan mitra tersimpan. Transaksi baru akan memakai pengaturan ini; transaksi lama tidak diubah.");
