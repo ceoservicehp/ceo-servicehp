@@ -1106,11 +1106,8 @@ function initUI(){
        JSON.stringify(selectedParts);
 
     const id = parseInt(document.getElementById("edit-id").value);
-
-    const spare = parseRupiah(document.getElementById("edit-total-sparepart").value);
-    const transport = parseRupiah(document.getElementById("edit-transport").value);
-    const jasa = parseRupiah(document.getElementById("edit-jasa").value);
-    const total = spare + transport + jasa;
+    const existingData = allOrders.find(o => o.id === id);
+    const collaboration = getCollaborationValues();
 
     let buktiUrl = null;
 
@@ -1140,9 +1137,6 @@ function initUI(){
     }
 
 /* ================= UPDATE DATABASE ================= */
-const existingData = allOrders.find(o => o.id === id);
-const collaboration = getCollaborationValues();
-
 // 🔥 TAMBAHKAN INI
 const newStatus = document.getElementById("edit-status").value;
 const { data: { user } } = await client.auth.getUser();
@@ -1170,7 +1164,7 @@ if(newStatus !== "selesai"){
   tanggalSelesai = null;
 }
 
-const { error } = await client
+const { data: savedOrder, error } = await client
   .from("service_orders")
   .update({
       nama: document.getElementById("edit-nama").value,
@@ -1180,9 +1174,9 @@ const { error } = await client
       tipe_model: document.getElementById("edit-tipe-model").value || null,
       problem: document.getElementById("edit-problem").value,
       metode: document.getElementById("edit-metode").value,
-      teknisi: document.getElementById("edit-teknisi").value || "CEO",
-      sumber_pelanggan: document.getElementById("edit-teknisi").value === "UJANG"
-        ? (document.getElementById("edit-sumber-pelanggan").value || "CEO")
+      teknisi: collaboration.teknisi,
+      sumber_pelanggan: collaboration.teknisi === "UJANG"
+        ? collaboration.sumber
         : "CEO",
       partner_name_snapshot: collaboration.partnerName,
       bagi_hasil_dasar: collaboration.dasarBagiHasil,
@@ -1195,10 +1189,10 @@ const { error } = await client
       ekspedisi: document.getElementById("edit-ekspedisi").value || null,
       resi: document.getElementById("edit-resi").value || null,
       sparepart: JSON.stringify(selectedParts),
-      total_sparepart: spare,
-      transport: transport,
-      jasa: jasa,
-      total: total,
+      total_sparepart: collaboration.spare,
+      transport: collaboration.transport,
+      jasa: collaboration.jasa,
+      total: collaboration.total,
       status: newStatus,
       garansi: document.getElementById("edit-garansi").value || null,
       tanggal_selesai: tanggalSelesai,
@@ -1220,12 +1214,33 @@ const { error } = await client
         ? user.id
         : existingData?.approved_by || null
   })
-  .eq("id", id);
+  .eq("id", id)
+  .select("*")
+  .single();
        
     if(error){
-        alert("Gagal update");
-        console.log(error);
+        alert("Gagal update: " + error.message);
+        console.error(error);
         return;
+    }
+
+    activeServiceOrder = savedOrder;
+
+    const savedSource = collaboration.teknisi === "UJANG"
+        ? collaboration.sumber
+        : "CEO";
+    const savedSplitMatchesPreview =
+        savedOrder.teknisi === collaboration.teknisi
+        && savedOrder.sumber_pelanggan === savedSource
+        && Number(savedOrder.persen_ujang) === collaboration.persenUjang
+        && Number(savedOrder.persen_ceo) === collaboration.persenCeo
+        && Number(savedOrder.bagian_ujang) === collaboration.bagianUjang
+        && Number(savedOrder.bagian_ceo) === collaboration.bagianCeo;
+    if(!savedSplitMatchesPreview){
+        console.error("Persentase bagi hasil tersimpan berbeda dari preview:", {
+            expected: { ujang: collaboration.persenUjang, ceo: collaboration.persenCeo },
+            saved: { ujang: savedOrder.persen_ujang, ceo: savedOrder.persen_ceo }
+        });
     }
 
     try{
@@ -1247,7 +1262,10 @@ const { error } = await client
     }
 
     document.getElementById("detailModal").style.display="none";
-    loadOrders();
+    await loadOrders();
+    if(!savedSplitMatchesPreview){
+        alert("Service tersimpan, tetapi persentase bagi hasil yang dibaca kembali berbeda dari preview. Silakan periksa data service.");
+    }
 };
 }
 
