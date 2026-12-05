@@ -29,6 +29,18 @@ test("uses the settings version effective when the service order was created", (
     assert.equal(percentages.partnerName, "UJANG");
 });
 
+test("uses the latest settings for orders created after the latest setting takes effect", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-11T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "CEO"
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 35);
+    assert.equal(percentages.persenCeo, 65);
+    assert.equal(percentages.partnerName, "Mitra Baru");
+});
+
 test("applies the partner-origin percentage and gives the remainder to CEO", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",

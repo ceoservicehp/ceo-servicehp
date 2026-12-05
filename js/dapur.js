@@ -111,12 +111,20 @@ function updateCollaborationLabels(){
     const sourceOption = document.getElementById("customerUjangOption");
     const previewLabel = document.getElementById("partnerShareLabel");
     const splitNote = document.getElementById("splitNoteText");
+    const orderCreatedAt = Date.parse(activeServiceOrder?.created_at || "");
+    const latestEffectiveAt = Date.parse(currentSettings.effective_at || "");
+    const usesHistoricalSettings = Number.isFinite(orderCreatedAt)
+        && Number.isFinite(latestEffectiveAt)
+        && orderCreatedAt < latestEffectiveAt;
 
     if(technicianOption) technicianOption.textContent = partnerName;
     if(sourceOption) sourceOption.textContent = `Pelanggan ${partnerName}`;
     if(previewLabel) previewLabel.textContent = `Bagian ${partnerName}`;
     if(splitNote){
-        splitNote.textContent = `Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
+        const explanation = usesHistoricalSettings
+            ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
+            : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
+        splitNote.textContent = `${explanation}Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
     }
 }
 
