@@ -1120,6 +1120,16 @@ function initUI(){
     const id = parseInt(document.getElementById("edit-id").value);
     const existingData = allOrders.find(o => o.id === id);
     const collaboration = getCollaborationValues();
+    const collaborationSnapshot = {
+        teknisi: collaboration.teknisi,
+        sumber_pelanggan: collaboration.teknisi === "UJANG" ? collaboration.sumber : "CEO",
+        partner_name_snapshot: collaboration.partnerName,
+        bagi_hasil_dasar: collaboration.dasarBagiHasil,
+        persen_ujang: collaboration.persenUjang,
+        persen_ceo: collaboration.persenCeo,
+        bagian_ujang: collaboration.bagianUjang,
+        bagian_ceo: collaboration.bagianCeo
+    };
 
     let buktiUrl = null;
 
@@ -1186,16 +1196,7 @@ const { data: savedOrder, error } = await client
       tipe_model: document.getElementById("edit-tipe-model").value || null,
       problem: document.getElementById("edit-problem").value,
       metode: document.getElementById("edit-metode").value,
-      teknisi: collaboration.teknisi,
-      sumber_pelanggan: collaboration.teknisi === "UJANG"
-        ? collaboration.sumber
-        : "CEO",
-      partner_name_snapshot: collaboration.partnerName,
-      bagi_hasil_dasar: collaboration.dasarBagiHasil,
-      persen_ujang: collaboration.persenUjang,
-      persen_ceo: collaboration.persenCeo,
-      bagian_ujang: collaboration.bagianUjang,
-      bagian_ceo: collaboration.bagianCeo,
+      ...collaborationSnapshot,
       modal_sparepart: parseRupiah(document.getElementById("edit-modal-sparepart").value || "0"),
       sumber_modal_sparepart: document.getElementById("edit-sumber-modal-sparepart").value || "CEO",
       ekspedisi: document.getElementById("edit-ekspedisi").value || null,
@@ -1236,25 +1237,6 @@ const { data: savedOrder, error } = await client
         return;
     }
 
-    activeServiceOrder = savedOrder;
-
-    const savedSource = collaboration.teknisi === "UJANG"
-        ? collaboration.sumber
-        : "CEO";
-    const savedSplitMatchesPreview =
-        savedOrder.teknisi === collaboration.teknisi
-        && savedOrder.sumber_pelanggan === savedSource
-        && Number(savedOrder.persen_ujang) === collaboration.persenUjang
-        && Number(savedOrder.persen_ceo) === collaboration.persenCeo
-        && Number(savedOrder.bagian_ujang) === collaboration.bagianUjang
-        && Number(savedOrder.bagian_ceo) === collaboration.bagianCeo;
-    if(!savedSplitMatchesPreview){
-        console.error("Persentase bagi hasil tersimpan berbeda dari preview:", {
-            expected: { ujang: collaboration.persenUjang, ceo: collaboration.persenCeo },
-            saved: { ujang: savedOrder.persen_ujang, ceo: savedOrder.persen_ceo }
-        });
-    }
-
     try{
         const modalAmount = parseRupiah(document.getElementById("edit-modal-sparepart").value || "0");
         const modalOwner = document.getElementById("edit-sumber-modal-sparepart").value || "CEO";
@@ -1273,10 +1255,30 @@ const { data: savedOrder, error } = await client
         return;
     }
 
+    const { data: finalOrder, error: finalSaveError } = await client
+        .from("service_orders")
+        .update(collaborationSnapshot)
+        .eq("id", id)
+        .select("*")
+        .single();
+    if(finalSaveError){
+        console.error("Gagal memastikan snapshot bagi hasil setelah penyimpanan:", finalSaveError);
+    }
+
+    const persistedOrder = finalOrder || savedOrder;
+    const savedSplitMatchesPreview = !finalSaveError
+        && persistedOrder.teknisi === collaborationSnapshot.teknisi
+        && persistedOrder.sumber_pelanggan === collaborationSnapshot.sumber_pelanggan
+        && Number(persistedOrder.persen_ujang) === collaborationSnapshot.persen_ujang
+        && Number(persistedOrder.persen_ceo) === collaborationSnapshot.persen_ceo
+        && Number(persistedOrder.bagian_ujang) === collaborationSnapshot.bagian_ujang
+        && Number(persistedOrder.bagian_ceo) === collaborationSnapshot.bagian_ceo;
+    activeServiceOrder = persistedOrder;
+
     document.getElementById("detailModal").style.display="none";
     await loadOrders();
     if(!savedSplitMatchesPreview){
-        alert("Service tersimpan, tetapi persentase bagi hasil yang dibaca kembali berbeda dari preview. Silakan periksa data service.");
+        alert("Service tersimpan, tetapi snapshot bagi hasil tidak cocok dengan preview. Periksa koneksi dan coba simpan kembali.");
     }
 };
 }
