@@ -41,6 +41,19 @@ test("uses the latest settings for orders created after the latest setting takes
     assert.equal(percentages.partnerName, "Mitra Baru");
 });
 
+test("replaces a stale saved split for an order created under the latest settings", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-11T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 65,
+        persen_ceo: 35
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 55);
+    assert.equal(percentages.persenCeo, 45);
+});
+
 test("applies the partner-origin percentage and gives the remainder to CEO", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",

@@ -55,8 +55,21 @@
         const configuredPartnerPercent = source === "UJANG"
             ? settings.partner_source_partner_percent
             : settings.partner_source_ceo_percent;
-        const persenUjang = storedUjangPercent ?? configuredPartnerPercent;
-        const persenCeo = storedCeoPercent ?? (100 - persenUjang);
+        const configuredCeoPercent = 100 - configuredPartnerPercent;
+        const latestEffectiveAt = history.reduce((latest, item) => {
+            const effectiveAt = Date.parse(item?.effective_at || "");
+            return Number.isFinite(effectiveAt) ? Math.max(latest, effectiveAt) : latest;
+        }, Number.NEGATIVE_INFINITY);
+        const settingsForOrderAreLatest = Date.parse(settings.effective_at || "") === latestEffectiveAt;
+        const storedSplitIsValid = Number.isFinite(storedUjangPercent)
+            && Number.isFinite(storedCeoPercent);
+        const storedSplitMatchesSettings = storedUjangPercent === configuredPartnerPercent
+            && storedCeoPercent === configuredCeoPercent;
+        const useStoredSplit = assignmentUnchanged
+            && storedSplitIsValid
+            && (!settingsForOrderAreLatest || storedSplitMatchesSettings);
+        const persenUjang = useStoredSplit ? storedUjangPercent : configuredPartnerPercent;
+        const persenCeo = useStoredSplit ? storedCeoPercent : configuredCeoPercent;
 
         return {
             persenUjang,

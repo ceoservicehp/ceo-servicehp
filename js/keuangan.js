@@ -366,12 +366,16 @@ function getUjangShare(row){
     const percentages = window.serviceCollaboration.getPercentages(row, collaborationSettingsHistory);
     const persenUjang = percentages.persenUjang;
     const persenCeo = percentages.persenCeo;
+    const hasStoredPercentages = row?.persen_ujang !== null && row?.persen_ujang !== undefined
+        && row?.persen_ceo !== null && row?.persen_ceo !== undefined;
+    const storedAmountsMatchPercentages = !hasStoredPercentages
+        || (Number(row.persen_ujang) === persenUjang && Number(row.persen_ceo) === persenCeo);
 
-    const bagianUjang = row?.bagian_ujang === null || row?.bagian_ujang === undefined
+    const bagianUjang = row?.bagian_ujang === null || row?.bagian_ujang === undefined || !storedAmountsMatchPercentages
         ? Math.round(dasar * persenUjang / 100)
         : Number(row.bagian_ujang || 0);
-    const bagianCeo = row?.bagian_ceo === null || row?.bagian_ceo === undefined
-        ? Math.round(dasar * persenCeo / 100)
+    const bagianCeo = row?.bagian_ceo === null || row?.bagian_ceo === undefined || !storedAmountsMatchPercentages
+        ? dasar - bagianUjang
         : Number(row.bagian_ceo || 0);
 
     return {
