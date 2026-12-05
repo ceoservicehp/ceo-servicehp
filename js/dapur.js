@@ -103,10 +103,13 @@ async function loadCollaborationSettings(){
 function updateCollaborationLabels(){
     const currentSettings = collaborationSettingsHistory[collaborationSettingsHistory.length - 1];
     if(!currentSettings) return;
+    const useLatestSettings = document.getElementById("edit-use-latest-collaboration-settings")?.checked || false;
     const settings = activeServiceOrder
-        ? window.serviceCollaboration.getSettingsForOrder(activeServiceOrder, collaborationSettingsHistory)
+        ? useLatestSettings
+            ? window.serviceCollaboration.getLatestSettings(collaborationSettingsHistory)
+            : window.serviceCollaboration.getSettingsForOrder(activeServiceOrder, collaborationSettingsHistory)
         : currentSettings;
-    const partnerName = String(activeServiceOrder?.partner_name_snapshot || settings.partner_name);
+    const partnerName = String(useLatestSettings ? settings.partner_name : activeServiceOrder?.partner_name_snapshot || settings.partner_name);
     const technicianOption = document.getElementById("technicianUjangOption");
     const sourceOption = document.getElementById("customerUjangOption");
     const previewLabel = document.getElementById("partnerShareLabel");
@@ -121,9 +124,11 @@ function updateCollaborationLabels(){
     if(sourceOption) sourceOption.textContent = `Pelanggan ${partnerName}`;
     if(previewLabel) previewLabel.textContent = `Bagian ${partnerName}`;
     if(splitNote){
-        const explanation = usesHistoricalSettings
-            ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
-            : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
+        const explanation = useLatestSettings
+            ? "Skema terbaru akan diterapkan pada transaksi ini saat disimpan. "
+            : usesHistoricalSettings
+                ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
+                : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
         splitNote.textContent = `${explanation}Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
     }
 }
@@ -841,7 +846,11 @@ function getCollaborationValues(){
     const percentages = window.serviceCollaboration.getPercentages(
         activeServiceOrder,
         collaborationSettingsHistory,
-        { teknisi, sumber }
+        {
+            teknisi,
+            sumber,
+            useLatestSettings: document.getElementById("edit-use-latest-collaboration-settings")?.checked || false
+        }
     );
     const persenUjang = percentages.persenUjang;
     const persenCeo = percentages.persenCeo;
@@ -924,6 +933,8 @@ function initUI(){
     ["edit-teknisi","edit-sumber-pelanggan","edit-sumber-modal-sparepart"].forEach(id=>{
         document.getElementById(id)?.addEventListener("change", updateCollaborationPreview);
     });
+    document.getElementById("edit-use-latest-collaboration-settings")
+        ?.addEventListener("change", updateCollaborationPreview);
 
     ["edit-transport","edit-jasa","edit-modal-sparepart"].forEach(id=>{
         document.getElementById(id)?.addEventListener("input", ()=>{
@@ -952,6 +963,7 @@ function initUI(){
         if(!data) return;
 
         activeServiceOrder = data;
+        document.getElementById("edit-use-latest-collaboration-settings").checked = false;
         document.getElementById("edit-id").value=data.id;
         document.getElementById("edit-nama").value=data.nama ?? "";
         document.getElementById("edit-phone").value=data.phone ?? "";

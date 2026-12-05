@@ -91,6 +91,25 @@ test("uses saved transaction percentages and partner name over later settings", 
     assert.equal(percentages.partnerName, "UJANG");
 });
 
+test("applies the latest settings to an old transaction only when explicitly requested", () => {
+    const order = {
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 62,
+        persen_ceo: 38,
+        partner_name_snapshot: "UJANG"
+    };
+
+    const percentages = collaboration.getPercentages(order, [firstSettings, laterSettings], {
+        useLatestSettings: true
+    });
+
+    assert.equal(percentages.persenUjang, 55);
+    assert.equal(percentages.persenCeo, 45);
+    assert.equal(percentages.partnerName, "Mitra Baru");
+});
+
 test("uses the historical settings rate when an order's source is deliberately changed", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",

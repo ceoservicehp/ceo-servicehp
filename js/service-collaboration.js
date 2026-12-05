@@ -17,6 +17,21 @@
         };
     }
 
+    function getLatestSettings(history = []) {
+        let latest = LEGACY_SETTINGS;
+        let latestEffectiveAt = Number.NEGATIVE_INFINITY;
+
+        for (const settings of history) {
+            const effectiveAt = Date.parse(settings?.effective_at || "");
+            if (Number.isFinite(effectiveAt) && effectiveAt >= latestEffectiveAt) {
+                latest = settings;
+                latestEffectiveAt = effectiveAt;
+            }
+        }
+
+        return normalizeSettings(latest);
+    }
+
     function getSettingsForOrder(order, history = []) {
         const createdAt = Date.parse(order?.created_at || "");
         if (!Number.isFinite(createdAt)) return LEGACY_SETTINGS;
@@ -38,7 +53,10 @@
     function getPercentages(order, history = [], overrides = {}) {
         const technician = String(overrides.teknisi ?? order?.teknisi ?? "CEO").trim().toUpperCase();
         const source = String(overrides.sumber ?? order?.sumber_pelanggan ?? "CEO").trim().toUpperCase();
-        const settings = getSettingsForOrder(order, history);
+        const useLatestSettings = overrides.useLatestSettings === true;
+        const settings = useLatestSettings
+            ? getLatestSettings(history)
+            : getSettingsForOrder(order, history);
 
         if (technician !== "UJANG") {
             return { persenUjang: 0, persenCeo: 100, partnerName: settings.partner_name, settings };
@@ -65,7 +83,8 @@
             && Number.isFinite(storedCeoPercent);
         const storedSplitMatchesSettings = storedUjangPercent === configuredPartnerPercent
             && storedCeoPercent === configuredCeoPercent;
-        const useStoredSplit = assignmentUnchanged
+        const useStoredSplit = !useLatestSettings
+            && assignmentUnchanged
             && storedSplitIsValid
             && (!settingsForOrderAreLatest || storedSplitMatchesSettings);
         const persenUjang = useStoredSplit ? storedUjangPercent : configuredPartnerPercent;
@@ -74,7 +93,9 @@
         return {
             persenUjang,
             persenCeo,
-            partnerName: String(order?.partner_name_snapshot || settings.partner_name),
+            partnerName: useLatestSettings
+                ? settings.partner_name
+                : String(order?.partner_name_snapshot || settings.partner_name),
             settings
         };
     }
@@ -89,7 +110,7 @@
         }[character]));
     }
 
-    const api = Object.freeze({ LEGACY_SETTINGS, normalizeSettings, getSettingsForOrder, getPercentages, escapeHtml });
+    const api = Object.freeze({ LEGACY_SETTINGS, normalizeSettings, getLatestSettings, getSettingsForOrder, getPercentages, escapeHtml });
     root.serviceCollaboration = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
