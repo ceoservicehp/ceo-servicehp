@@ -84,6 +84,26 @@ let selectedParts = [];
 let ujangCapitalBalance = 0;
 let collaborationSettingsHistory = [];
 let activeServiceOrder = null;
+let detailModalInvoker = null;
+
+function closeDetailModal(){
+    const modal = document.getElementById("detailModal");
+    const appShell = document.querySelector(".app-shell");
+    const orderId = activeServiceOrder?.id;
+    const returnTarget = detailModalInvoker?.isConnected
+        ? detailModalInvoker
+        : [...document.querySelectorAll(".detail-btn")]
+            .find(button => Number(button.dataset.id) === Number(orderId));
+
+    if(appShell) appShell.inert = false;
+    if(returnTarget) returnTarget.focus();
+    else document.getElementById("btnOpen")?.focus();
+
+    modal.setAttribute("aria-hidden", "true");
+    modal.removeAttribute("aria-modal");
+    modal.style.display = "none";
+    detailModalInvoker = null;
+}
 
 async function loadCollaborationSettings(){
     const { data, error } = await client
@@ -956,12 +976,14 @@ function initUI(){
     /* ================= DETAIL MODAL ================= */
 
  document.addEventListener("click", e=>{
-        if(!e.target.classList.contains("detail-btn")) return;
+        const detailButton = e.target.closest(".detail-btn");
+        if(!detailButton) return;
 
-        const id=parseInt(e.target.dataset.id);
+        const id=parseInt(detailButton.dataset.id);
         const data=allOrders.find(o=>o.id===id);
         if(!data) return;
 
+        detailModalInvoker = detailButton;
         activeServiceOrder = data;
         document.getElementById("edit-use-latest-collaboration-settings").checked = false;
         document.getElementById("edit-id").value=data.id;
@@ -1080,16 +1102,22 @@ function initUI(){
                </a>`
             : "Belum ada bukti service selesai";
 
-        document.getElementById("detailModal").style.display="flex";
+        const modal = document.getElementById("detailModal");
+        const appShell = document.querySelector(".app-shell");
+        if(appShell) appShell.inert = true;
+        modal.removeAttribute("aria-hidden");
+        modal.setAttribute("aria-modal", "true");
+        modal.style.display = "flex";
+        document.getElementById("closeModal").focus();
     });
 
     /* CLOSE MODAL */
     document.getElementById("closeModal").onclick=()=>{
-        document.getElementById("detailModal").style.display="none";
+        closeDetailModal();
     };
 
     document.getElementById("closeEdit")?.addEventListener("click", ()=>{
-    document.getElementById("detailModal").style.display="none";
+        closeDetailModal();
     });
 
     /* SAVE EDIT */
@@ -1266,19 +1294,28 @@ const { data: savedOrder, error } = await client
     }
 
     const persistedOrder = finalOrder || savedOrder;
-    const savedSplitMatchesPreview = !finalSaveError
-        && persistedOrder.teknisi === collaborationSnapshot.teknisi
-        && persistedOrder.sumber_pelanggan === collaborationSnapshot.sumber_pelanggan
-        && Number(persistedOrder.persen_ujang) === collaborationSnapshot.persen_ujang
-        && Number(persistedOrder.persen_ceo) === collaborationSnapshot.persen_ceo
-        && Number(persistedOrder.bagian_ujang) === collaborationSnapshot.bagian_ujang
-        && Number(persistedOrder.bagian_ceo) === collaborationSnapshot.bagian_ceo;
+    const snapshotMismatch = Object.entries(collaborationSnapshot).reduce((mismatches, [field, expected]) => {
+        const actual = persistedOrder?.[field];
+        const matches = typeof expected === "number"
+            ? Number(actual) === expected
+            : actual === expected;
+        if(!matches) mismatches[field] = { expected, actual };
+        return mismatches;
+    }, {});
+    const savedSplitMatchesPreview = !finalSaveError && Object.keys(snapshotMismatch).length === 0;
     activeServiceOrder = persistedOrder;
 
-    document.getElementById("detailModal").style.display="none";
     await loadOrders();
+    closeDetailModal();
     if(!savedSplitMatchesPreview){
-        alert("Service tersimpan, tetapi snapshot bagi hasil tidak cocok dengan preview. Periksa koneksi dan coba simpan kembali.");
+        console.error("Snapshot bagi hasil yang dikembalikan server tidak cocok:", {
+            orderId: id,
+            mismatches: snapshotMismatch,
+            saveError: finalSaveError
+        });
+        const actualPercentages = `${persistedOrder?.persen_ujang ?? "?"}/${persistedOrder?.persen_ceo ?? "?"}%`;
+        const expectedPercentages = `${collaborationSnapshot.persen_ujang}/${collaborationSnapshot.persen_ceo}%`;
+        alert(`Service tersimpan, tetapi snapshot bagi hasil tidak cocok. Preview: ${expectedPercentages}; server: ${actualPercentages}. Detail per kolom ada di Console browser.`);
     }
 };
 }
