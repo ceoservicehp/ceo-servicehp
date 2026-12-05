@@ -110,6 +110,86 @@ test("applies the latest settings to an old transaction only when explicitly req
     assert.equal(percentages.partnerName, "Mitra Baru");
 });
 
+test("keeps an explicit per-order override after the database's base split differs", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 65,
+        persen_ceo: 35,
+        collaboration_override: {
+            teknisi: "UJANG",
+            sumber_pelanggan: "UJANG",
+            partner_name_snapshot: "UJANG",
+            persen_ujang: 60,
+            persen_ceo: 40
+        }
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 60);
+    assert.equal(percentages.persenCeo, 40);
+    assert.equal(percentages.partnerName, "UJANG");
+});
+
+test("does not apply an override when the transaction assignment changes", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "UJANG",
+        sumber_pelanggan: "CEO",
+        persen_ujang: 40,
+        persen_ceo: 60,
+        collaboration_override: {
+            teknisi: "UJANG",
+            sumber_pelanggan: "UJANG",
+            partner_name_snapshot: "UJANG",
+            persen_ujang: 60,
+            persen_ceo: 40
+        }
+    }, [firstSettings, laterSettings]);
+
+    assert.equal(percentages.persenUjang, 40);
+    assert.equal(percentages.persenCeo, 60);
+});
+
+test("attaches saved overrides to service orders by order id", async () => {
+    const orders = [
+        { id: 1093, teknisi: "UJANG" },
+        { id: 1094, teknisi: "CEO" }
+    ];
+    const client = {
+        from(table){
+            assert.equal(table, "service_order_collaboration_overrides");
+            return {
+                select(columns){
+                    assert.equal(columns.includes("persen_ujang"), true);
+                    return {
+                        async in(column, ids){
+                            assert.equal(column, "service_order_id");
+                            assert.deepEqual(ids, ["1093", "1094"]);
+                            return {
+                                data: [{
+                                    service_order_id: "1093",
+                                    teknisi: "UJANG",
+                                    sumber_pelanggan: "UJANG",
+                                    partner_name_snapshot: "UJANG",
+                                    persen_ujang: "60.00",
+                                    persen_ceo: "40.00"
+                                }],
+                                error: null
+                            };
+                        }
+                    };
+                }
+            };
+        }
+    };
+
+    const attached = await collaboration.attachOrderOverrides(client, orders);
+
+    assert.equal(attached[0].collaboration_override.persen_ujang, "60.00");
+    assert.equal(attached[1].collaboration_override, null);
+});
+
 test("uses the historical settings rate when an order's source is deliberately changed", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",

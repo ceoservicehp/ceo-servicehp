@@ -129,7 +129,11 @@ function updateCollaborationLabels(){
             ? window.serviceCollaboration.getLatestSettings(collaborationSettingsHistory)
             : window.serviceCollaboration.getSettingsForOrder(activeServiceOrder, collaborationSettingsHistory)
         : currentSettings;
-    const partnerName = String(useLatestSettings ? settings.partner_name : activeServiceOrder?.partner_name_snapshot || settings.partner_name);
+    const partnerName = String(useLatestSettings
+        ? settings.partner_name
+        : activeServiceOrder?.collaboration_override?.partner_name_snapshot
+            || activeServiceOrder?.partner_name_snapshot
+            || settings.partner_name);
     const technicianOption = document.getElementById("technicianUjangOption");
     const sourceOption = document.getElementById("customerUjangOption");
     const previewLabel = document.getElementById("partnerShareLabel");
@@ -139,6 +143,10 @@ function updateCollaborationLabels(){
     const usesHistoricalSettings = Number.isFinite(orderCreatedAt)
         && Number.isFinite(latestEffectiveAt)
         && orderCreatedAt < latestEffectiveAt;
+    const savedOverride = activeServiceOrder?.collaboration_override;
+    const savedOverrideMatchesAssignment = savedOverride
+        && document.getElementById("edit-teknisi")?.value === savedOverride.teknisi
+        && document.getElementById("edit-sumber-pelanggan")?.value === savedOverride.sumber_pelanggan;
 
     if(technicianOption) technicianOption.textContent = partnerName;
     if(sourceOption) sourceOption.textContent = `Pelanggan ${partnerName}`;
@@ -146,7 +154,9 @@ function updateCollaborationLabels(){
     if(splitNote){
         const explanation = useLatestSettings
             ? "Skema terbaru akan diterapkan pada transaksi ini saat disimpan. "
-            : usesHistoricalSettings
+            : savedOverrideMatchesAssignment
+                ? "Transaksi ini memakai snapshot bagi hasil khusus yang sudah disimpan. "
+                : usesHistoricalSettings
                 ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
                 : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
         splitNote.textContent = `${explanation}Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
@@ -451,7 +461,13 @@ async function loadOrders(){
 
     totalRows = count;
 
-    allOrders=data;
+    try{
+        allOrders = await window.serviceCollaboration.attachOrderOverrides(client, data || []);
+    }catch(overrideError){
+        tbody.innerHTML=`<tr><td colspan="10" class="empty-row">Gagal memuat snapshot bagi hasil service</td></tr>`;
+        console.error("Gagal memuat override bagi hasil service:", overrideError);
+        return;
+    }
 
     renderTable();
     updatePagination();
@@ -651,7 +667,7 @@ function renderTable(){
 
     const nomor = (currentPage - 1) * pageSize + i + 1;
     const technicianName = String(row.teknisi || "CEO").trim().toUpperCase() === "UJANG"
-        ? row.partner_name_snapshot || window.serviceCollaboration.getSettingsForOrder(row, collaborationSettingsHistory).partner_name
+        ? window.serviceCollaboration.getPercentages(row, collaborationSettingsHistory).partnerName
         : row.teknisi || "CEO";
     const escapedTechnicianName = window.serviceCollaboration.escapeHtml(technicianName);
 
@@ -1283,40 +1299,61 @@ const { data: savedOrder, error } = await client
         return;
     }
 
-    const { data: finalOrder, error: finalSaveError } = await client
-        .from("service_orders")
-        .update(collaborationSnapshot)
-        .eq("id", id)
-        .select("*")
-        .single();
-    if(finalSaveError){
-        console.error("Gagal memastikan snapshot bagi hasil setelah penyimpanan:", finalSaveError);
+    let persistedOrder = savedOrder;
+    if(collaboration.teknisi === "UJANG"){
+        const { data: savedOverride, error: overrideError } = await client
+            .from("service_order_collaboration_overrides")
+            .upsert({
+                service_order_id: id,
+                teknisi: collaborationSnapshot.teknisi,
+                sumber_pelanggan: collaborationSnapshot.sumber_pelanggan,
+                partner_name_snapshot: collaborationSnapshot.partner_name_snapshot,
+                persen_ujang: collaborationSnapshot.persen_ujang,
+                persen_ceo: collaborationSnapshot.persen_ceo,
+                updated_at: new Date().toISOString(),
+                updated_by: user?.id || null
+            }, { onConflict: "service_order_id" })
+            .select("*")
+            .single();
+
+        if(overrideError){
+            console.error("Gagal menyimpan snapshot override bagi hasil:", overrideError);
+            alert("Data service tersimpan, tetapi snapshot bagi hasil gagal disimpan: " + overrideError.message);
+            return;
+        }
+
+        const overrideMatchesPreview =
+            savedOverride.teknisi === collaborationSnapshot.teknisi
+            && savedOverride.sumber_pelanggan === collaborationSnapshot.sumber_pelanggan
+            && savedOverride.partner_name_snapshot === collaborationSnapshot.partner_name_snapshot
+            && Number(savedOverride.persen_ujang) === collaborationSnapshot.persen_ujang
+            && Number(savedOverride.persen_ceo) === collaborationSnapshot.persen_ceo;
+        if(!overrideMatchesPreview){
+            console.error("Override bagi hasil yang dibaca kembali tidak cocok:", {
+                expected: collaborationSnapshot,
+                actual: savedOverride
+            });
+            alert("Data service tersimpan, tetapi snapshot bagi hasil khusus tidak cocok dengan preview. Periksa data override di Supabase.");
+            return;
+        }
+
+        persistedOrder = { ...savedOrder, collaboration_override: savedOverride };
+    }else{
+        const { error: overrideDeleteError } = await client
+            .from("service_order_collaboration_overrides")
+            .delete()
+            .eq("service_order_id", id);
+
+        if(overrideDeleteError){
+            console.error("Gagal menghapus override bagi hasil lama:", overrideDeleteError);
+            alert("Data service tersimpan, tetapi override bagi hasil lama gagal diperbarui: " + overrideDeleteError.message);
+            return;
+        }
     }
 
-    const persistedOrder = finalOrder || savedOrder;
-    const snapshotMismatch = Object.entries(collaborationSnapshot).reduce((mismatches, [field, expected]) => {
-        const actual = persistedOrder?.[field];
-        const matches = typeof expected === "number"
-            ? Number(actual) === expected
-            : actual === expected;
-        if(!matches) mismatches[field] = { expected, actual };
-        return mismatches;
-    }, {});
-    const savedSplitMatchesPreview = !finalSaveError && Object.keys(snapshotMismatch).length === 0;
     activeServiceOrder = persistedOrder;
-
     await loadOrders();
     closeDetailModal();
-    if(!savedSplitMatchesPreview){
-        console.error("Snapshot bagi hasil yang dikembalikan server tidak cocok:", {
-            orderId: id,
-            mismatches: snapshotMismatch,
-            saveError: finalSaveError
-        });
-        const actualPercentages = `${persistedOrder?.persen_ujang ?? "?"}/${persistedOrder?.persen_ceo ?? "?"}%`;
-        const expectedPercentages = `${collaborationSnapshot.persen_ujang}/${collaborationSnapshot.persen_ceo}%`;
-        alert(`Service tersimpan, tetapi snapshot bagi hasil tidak cocok. Preview: ${expectedPercentages}; server: ${actualPercentages}. Detail per kolom ada di Console browser.`);
-    }
 };
 }
 

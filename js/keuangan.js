@@ -368,8 +368,16 @@ function getUjangShare(row){
     const persenCeo = percentages.persenCeo;
     const hasStoredPercentages = row?.persen_ujang !== null && row?.persen_ujang !== undefined
         && row?.persen_ceo !== null && row?.persen_ceo !== undefined;
-    const storedAmountsMatchPercentages = !hasStoredPercentages
-        || (Number(row.persen_ujang) === persenUjang && Number(row.persen_ceo) === persenCeo);
+    const savedOverride = row?.collaboration_override;
+    const overrideMatchesAssignment = savedOverride
+        && String(savedOverride.teknisi || "").trim().toUpperCase() === String(row?.teknisi || "CEO").trim().toUpperCase()
+        && String(savedOverride.sumber_pelanggan || "").trim().toUpperCase() === String(row?.sumber_pelanggan || "CEO").trim().toUpperCase();
+    const storedAmountsMatchPercentages = overrideMatchesAssignment
+        ? hasStoredPercentages
+            && Number(row.persen_ujang) === persenUjang
+            && Number(row.persen_ceo) === persenCeo
+        : !hasStoredPercentages
+            || (Number(row.persen_ujang) === persenUjang && Number(row.persen_ceo) === persenCeo);
 
     const bagianUjang = row?.bagian_ujang === null || row?.bagian_ujang === undefined || !storedAmountsMatchPercentages
         ? Math.round(dasar * persenUjang / 100)
@@ -555,7 +563,14 @@ async function loadFinance(){
     const { data:fullIncome, error:incomeError } = await incomeQuery;
     if(incomeError) console.error("Gagal mengambil pemasukan:", incomeError);
 
-    const allFinished = fullIncome || [];
+    let allFinished = fullIncome || [];
+    try{
+        allFinished = await window.serviceCollaboration.attachOrderOverrides(client, allFinished);
+    }catch(overrideError){
+        console.error("Gagal memuat override bagi hasil untuk Keuangan:", overrideError);
+        alert("Perhitungan bagi hasil tidak dapat dimuat. Pastikan migrasi snapshot override sudah diterapkan. " + overrideError.message);
+        return;
+    }
     filteredIncomeData = allFinished;
 
     // Pemisahan lini usaha
@@ -644,16 +659,35 @@ function updateLaptopAndDroneCards(){
 /* ================= LOAD SUMMARY (UNTUK CARD) ================= */
 async function loadSummaryData(){
 
-    const { data:income } = await client
+    const { data:income, error:incomeError } = await client
         .from("service_orders")
         .select("*")
         .eq("status","selesai");
 
-    const { data:expense } = await client
+    if(incomeError){
+        console.error("Gagal memuat ringkasan service:", incomeError);
+        return;
+    }
+
+    let summaryIncome;
+    try{
+        summaryIncome = await window.serviceCollaboration.attachOrderOverrides(client, income || []);
+    }catch(overrideError){
+        console.error("Gagal memuat override bagi hasil untuk ringkasan:", overrideError);
+        alert("Ringkasan bagi hasil tidak dapat dimuat. Pastikan migrasi snapshot override sudah diterapkan. " + overrideError.message);
+        return;
+    }
+
+    const { data:expense, error:expenseError } = await client
         .from("expenses")
         .select("*");
 
-    summaryIncomeData = income || [];
+    if(expenseError){
+        console.error("Gagal memuat ringkasan pengeluaran:", expenseError);
+        return;
+    }
+
+    summaryIncomeData = summaryIncome;
     summaryExpenseData = expense || [];
     
     updateFinanceCards(summaryIncomeData.filter(isHpService), summaryExpenseData);

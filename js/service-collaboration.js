@@ -50,6 +50,35 @@
         return normalizeSettings(applicable);
     }
 
+    async function attachOrderOverrides(client, orders = []) {
+        if (!Array.isArray(orders) || orders.length === 0) return [];
+
+        const orderIds = [...new Set(orders
+            .map(order => order?.id)
+            .filter(id => id !== null && id !== undefined)
+            .map(String))];
+        if (orderIds.length === 0) {
+            return orders.map(order => ({ ...order, collaboration_override: null }));
+        }
+
+        const { data, error } = await client
+            .from("service_order_collaboration_overrides")
+            .select("service_order_id,teknisi,sumber_pelanggan,partner_name_snapshot,persen_ujang,persen_ceo")
+            .in("service_order_id", orderIds);
+
+        if (error) throw error;
+
+        const overridesByOrderId = new Map((data || []).map(override => [
+            String(override.service_order_id),
+            override
+        ]));
+
+        return orders.map(order => ({
+            ...order,
+            collaboration_override: overridesByOrderId.get(String(order.id)) || null
+        }));
+    }
+
     function getPercentages(order, history = [], overrides = {}) {
         const technician = String(overrides.teknisi ?? order?.teknisi ?? "CEO").trim().toUpperCase();
         const source = String(overrides.sumber ?? order?.sumber_pelanggan ?? "CEO").trim().toUpperCase();
@@ -64,6 +93,26 @@
 
         const assignmentUnchanged = technician === String(order?.teknisi || "CEO").trim().toUpperCase()
             && source === String(order?.sumber_pelanggan || "CEO").trim().toUpperCase();
+        const savedOverride = order?.collaboration_override;
+        const overrideUjangPercent = Number(savedOverride?.persen_ujang);
+        const overrideCeoPercent = Number(savedOverride?.persen_ceo);
+        const overrideMatchesAssignment = assignmentUnchanged
+            && technician === String(savedOverride?.teknisi || "").trim().toUpperCase()
+            && source === String(savedOverride?.sumber_pelanggan || "").trim().toUpperCase()
+            && Number.isFinite(overrideUjangPercent)
+            && Number.isFinite(overrideCeoPercent)
+            && overrideUjangPercent >= 0
+            && overrideCeoPercent >= 0
+            && overrideUjangPercent + overrideCeoPercent === 100;
+        if (!useLatestSettings && overrideMatchesAssignment) {
+            return {
+                persenUjang: overrideUjangPercent,
+                persenCeo: overrideCeoPercent,
+                partnerName: String(savedOverride.partner_name_snapshot || settings.partner_name),
+                settings
+            };
+        }
+
         const storedUjangPercent = assignmentUnchanged && order?.persen_ujang !== null && order?.persen_ujang !== undefined
             ? Number(order.persen_ujang)
             : null;
@@ -110,7 +159,7 @@
         }[character]));
     }
 
-    const api = Object.freeze({ LEGACY_SETTINGS, normalizeSettings, getLatestSettings, getSettingsForOrder, getPercentages, escapeHtml });
+    const api = Object.freeze({ LEGACY_SETTINGS, normalizeSettings, getLatestSettings, getSettingsForOrder, attachOrderOverrides, getPercentages, escapeHtml });
     root.serviceCollaboration = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
