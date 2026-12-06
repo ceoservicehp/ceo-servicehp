@@ -1281,6 +1281,14 @@ const { data: savedOrder, error } = await client
         console.error(error);
         return;
     }
+    if(String(savedOrder.sumber_pelanggan || "").trim().toUpperCase() !== collaborationSnapshot.sumber_pelanggan){
+        console.error("Sumber pelanggan tidak tersimpan sesuai pilihan:", {
+            expected: collaborationSnapshot.sumber_pelanggan,
+            actual: savedOrder.sumber_pelanggan
+        });
+        alert("Data service tersimpan, tetapi sumber pelanggan tidak tersimpan. Terapkan migration database terbaru, lalu coba lagi.");
+        return;
+    }
 
     try{
         const modalAmount = parseRupiah(document.getElementById("edit-modal-sparepart").value || "0");

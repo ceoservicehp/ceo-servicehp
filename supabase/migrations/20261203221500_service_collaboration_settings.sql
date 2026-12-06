@@ -16,7 +16,9 @@ ALTER TABLE public.service_orders
     ADD COLUMN IF NOT EXISTS persen_ujang numeric,
     ADD COLUMN IF NOT EXISTS persen_ceo numeric,
     ADD COLUMN IF NOT EXISTS bagian_ujang numeric,
-    ADD COLUMN IF NOT EXISTS bagian_ceo numeric;
+    ADD COLUMN IF NOT EXISTS bagian_ceo numeric,
+    ADD COLUMN IF NOT EXISTS sumber_pelanggan text NOT NULL DEFAULT 'CEO'
+        CHECK (upper(trim(sumber_pelanggan)) IN ('UJANG', 'CEO'));
 
 ALTER TABLE public.service_collaboration_settings ENABLE ROW LEVEL SECURITY;
 

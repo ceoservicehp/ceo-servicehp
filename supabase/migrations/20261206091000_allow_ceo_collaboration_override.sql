@@ -17,6 +17,10 @@ BEGIN
     END LOOP;
 END $$;
 
+ALTER TABLE public.service_orders
+    ADD COLUMN IF NOT EXISTS sumber_pelanggan text NOT NULL DEFAULT 'CEO'
+        CHECK (upper(trim(sumber_pelanggan)) IN ('UJANG', 'CEO'));
+
 ALTER TABLE public.service_order_collaboration_overrides
     ADD CONSTRAINT service_order_collaboration_overrides_teknisi_check
     CHECK (upper(trim(teknisi)) IN ('CEO', 'UJANG'));
