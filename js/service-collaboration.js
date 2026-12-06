@@ -87,7 +87,7 @@
             ? getLatestSettings(history)
             : getSettingsForOrder(order, history);
 
-        if (technician !== "UJANG") {
+        if (technician !== "UJANG" && source !== "UJANG") {
             return { persenUjang: 0, persenCeo: 100, partnerName: settings.partner_name, settings };
         }
 

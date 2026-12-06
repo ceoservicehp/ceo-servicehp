@@ -65,6 +65,28 @@ test("applies the partner-origin percentage and gives the remainder to CEO", () 
     assert.equal(percentages.persenCeo, 40);
 });
 
+test("keeps the partner-origin split when the technician is CEO", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "CEO",
+        sumber_pelanggan: "UJANG"
+    }, [firstSettings]);
+
+    assert.equal(percentages.persenUjang, 60);
+    assert.equal(percentages.persenCeo, 40);
+});
+
+test("keeps all profit for CEO when both technician and customer are CEO", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "CEO",
+        sumber_pelanggan: "CEO"
+    }, [firstSettings]);
+
+    assert.equal(percentages.persenUjang, 0);
+    assert.equal(percentages.persenCeo, 100);
+});
+
 test("keeps historical defaults for orders predating settings history", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-11-30T00:00:00.000Z",

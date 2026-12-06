@@ -159,7 +159,7 @@ function updateCollaborationLabels(){
                 : usesHistoricalSettings
                 ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
                 : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
-        splitNote.textContent = `${explanation}Jika teknisi ${partnerName}: pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO; pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, tidak ada pembagian dengan ${partnerName}.`;
+        splitNote.textContent = `${explanation}Pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO, baik teknisinya ${partnerName} maupun CEO. Pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO jika teknisi ${partnerName}; jika teknisi CEO dan pelanggan CEO, 100% CEO.`;
     }
 }
 
@@ -905,21 +905,22 @@ function updateCollaborationPreview(){
     const sumberEl = document.getElementById("edit-sumber-pelanggan");
     const helpEl = document.getElementById("sumberHelp");
     if(sumberEl){
-        sumberEl.disabled = v.teknisi !== "UJANG";
-        if(v.teknisi !== "UJANG") sumberEl.value = "CEO";
+        sumberEl.disabled = false;
     }
     updateCollaborationLabels();
     if(helpEl){
-        helpEl.textContent = v.teknisi === "UJANG"
-            ? `${v.sumber === "UJANG" ? v.partnerName : "CEO"} sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO.`
-            : "Tidak dipakai karena teknisi adalah CEO.";
+        helpEl.textContent = v.sumber === "UJANG"
+            ? `${v.partnerName} sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO${v.teknisi === "CEO" ? " meskipun teknisinya CEO." : "."}`
+            : v.teknisi === "UJANG"
+                ? `CEO sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO.`
+                : "CEO sebagai sumber pelanggan dan teknisi: tidak ada pembagian dengan mitra.";
     }
 
     const rule = document.getElementById("splitRuleText");
     if(rule){
-        rule.textContent = v.teknisi === "UJANG"
-            ? `${v.partnerName} ${v.persenUjang}% • CEO ${v.persenCeo}%`
-            : "Teknisi CEO • CEO 100%";
+        rule.textContent = v.persenUjang > 0
+            ? `Teknisi ${v.teknisi} • ${v.partnerName} ${v.persenUjang}% • CEO ${v.persenCeo}%`
+            : `Teknisi ${v.teknisi} • CEO 100%`;
     }
 
     const dasar = document.getElementById("preview-bagi-hasil");
@@ -1166,7 +1167,7 @@ function initUI(){
     const collaboration = getCollaborationValues();
     const collaborationSnapshot = {
         teknisi: collaboration.teknisi,
-        sumber_pelanggan: collaboration.teknisi === "UJANG" ? collaboration.sumber : "CEO",
+        sumber_pelanggan: collaboration.sumber,
         partner_name_snapshot: collaboration.partnerName,
         bagi_hasil_dasar: collaboration.dasarBagiHasil,
         persen_ujang: collaboration.persenUjang,
@@ -1300,7 +1301,7 @@ const { data: savedOrder, error } = await client
     }
 
     let persistedOrder = savedOrder;
-    if(collaboration.teknisi === "UJANG"){
+    if(collaboration.teknisi === "UJANG" || collaboration.sumber === "UJANG"){
         const { data: savedOverride, error: overrideError } = await client
             .from("service_order_collaboration_overrides")
             .upsert({
