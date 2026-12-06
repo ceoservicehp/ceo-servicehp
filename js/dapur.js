@@ -1301,7 +1301,7 @@ const { data: savedOrder, error } = await client
     }
 
     let persistedOrder = savedOrder;
-    if(collaboration.teknisi === "UJANG" || collaboration.sumber === "UJANG"){
+    if(collaboration.teknisi === "UJANG"){
         const { data: savedOverride, error: overrideError } = await client
             .from("service_order_collaboration_overrides")
             .upsert({

@@ -69,7 +69,9 @@ test("gives CEO the larger share when technician is CEO and customer comes from 
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",
         teknisi: "CEO",
-        sumber_pelanggan: "UJANG"
+        sumber_pelanggan: "UJANG",
+        persen_ujang: 40,
+        persen_ceo: 60
     }, [firstSettings]);
 
     assert.equal(percentages.persenUjang, 40);
