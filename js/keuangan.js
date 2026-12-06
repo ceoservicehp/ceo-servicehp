@@ -362,16 +362,20 @@ function getUjangShare(row){
         ? Math.max(0, total - transport - modalSparepart)
         : Number(storedDasar || 0);
 
-    const sumber = String(row?.sumber_pelanggan || "CEO").toUpperCase();
+    const savedOverride = row?.collaboration_override;
+    const overrideMatchesTechnician = String(row?.teknisi || "CEO").trim().toUpperCase() === "CEO"
+        && String(savedOverride?.teknisi || "").trim().toUpperCase() === "CEO";
+    const sumber = String(overrideMatchesTechnician
+        ? savedOverride.sumber_pelanggan
+        : row?.sumber_pelanggan || "CEO").toUpperCase();
     const percentages = window.serviceCollaboration.getPercentages(row, collaborationSettingsHistory);
     const persenUjang = percentages.persenUjang;
     const persenCeo = percentages.persenCeo;
     const hasStoredPercentages = row?.persen_ujang !== null && row?.persen_ujang !== undefined
         && row?.persen_ceo !== null && row?.persen_ceo !== undefined;
-    const savedOverride = row?.collaboration_override;
     const overrideMatchesAssignment = savedOverride
         && String(savedOverride.teknisi || "").trim().toUpperCase() === String(row?.teknisi || "CEO").trim().toUpperCase()
-        && String(savedOverride.sumber_pelanggan || "").trim().toUpperCase() === String(row?.sumber_pelanggan || "CEO").trim().toUpperCase();
+        && String(savedOverride.sumber_pelanggan || "").trim().toUpperCase() === sumber;
     const storedAmountsMatchPercentages = overrideMatchesAssignment
         ? hasStoredPercentages
             && Number(row.persen_ujang) === persenUjang

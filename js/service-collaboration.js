@@ -81,7 +81,13 @@
 
     function getPercentages(order, history = [], overrides = {}) {
         const technician = String(overrides.teknisi ?? order?.teknisi ?? "CEO").trim().toUpperCase();
-        const source = String(overrides.sumber ?? order?.sumber_pelanggan ?? "CEO").trim().toUpperCase();
+        const orderTechnician = String(order?.teknisi || "CEO").trim().toUpperCase();
+        const savedOverride = order?.collaboration_override;
+        const savedOverrideTechnician = String(savedOverride?.teknisi || "").trim().toUpperCase();
+        const orderSource = orderTechnician === "CEO" && savedOverrideTechnician === orderTechnician
+            ? savedOverride.sumber_pelanggan
+            : order?.sumber_pelanggan;
+        const source = String(overrides.sumber ?? orderSource ?? "CEO").trim().toUpperCase();
         const useLatestSettings = overrides.useLatestSettings === true;
         const settings = useLatestSettings
             ? getLatestSettings(history)
@@ -91,9 +97,8 @@
             return { persenUjang: 0, persenCeo: 100, partnerName: settings.partner_name, settings };
         }
 
-        const assignmentUnchanged = technician === String(order?.teknisi || "CEO").trim().toUpperCase()
-            && source === String(order?.sumber_pelanggan || "CEO").trim().toUpperCase();
-        const savedOverride = order?.collaboration_override;
+        const assignmentUnchanged = technician === orderTechnician
+            && source === String(orderSource || "CEO").trim().toUpperCase();
         const overrideUjangPercent = Number(savedOverride?.persen_ujang);
         const overrideCeoPercent = Number(savedOverride?.persen_ceo);
         const overrideMatchesAssignment = assignmentUnchanged

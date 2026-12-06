@@ -78,6 +78,26 @@ test("gives CEO the larger share when technician is CEO and customer comes from 
     assert.equal(percentages.persenCeo, 60);
 });
 
+test("uses the saved customer source override when the service row has a stale source", () => {
+    const percentages = collaboration.getPercentages({
+        created_at: "2026-12-05T00:00:00.000Z",
+        teknisi: "CEO",
+        sumber_pelanggan: "CEO",
+        persen_ujang: 40,
+        persen_ceo: 60,
+        collaboration_override: {
+            teknisi: "CEO",
+            sumber_pelanggan: "UJANG",
+            partner_name_snapshot: "UJANG",
+            persen_ujang: 40,
+            persen_ceo: 60
+        }
+    }, [firstSettings]);
+
+    assert.equal(percentages.persenUjang, 40);
+    assert.equal(percentages.persenCeo, 60);
+});
+
 test("keeps all profit for CEO when both technician and customer are CEO", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",

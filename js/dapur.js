@@ -1012,7 +1012,11 @@ function initUI(){
         document.getElementById("edit-problem").value=data.problem ?? "";
         document.getElementById("edit-metode").value=data.metode ?? "";
         document.getElementById("edit-teknisi").value = data.teknisi || "CEO";
-        document.getElementById("edit-sumber-pelanggan").value = data.sumber_pelanggan || "CEO";
+        const savedOverrideMatchesTechnician = String(data.collaboration_override?.teknisi || "").trim().toUpperCase()
+            === String(data.teknisi || "CEO").trim().toUpperCase();
+        document.getElementById("edit-sumber-pelanggan").value = savedOverrideMatchesTechnician
+            ? data.collaboration_override.sumber_pelanggan
+            : data.sumber_pelanggan || "CEO";
         document.getElementById("edit-modal-sparepart").value =
         formatRupiahInput((data.modal_sparepart || 0).toString());
         document.getElementById("edit-sumber-modal-sparepart").value = data.sumber_modal_sparepart || "CEO";
@@ -1281,15 +1285,6 @@ const { data: savedOrder, error } = await client
         console.error(error);
         return;
     }
-    if(String(savedOrder.sumber_pelanggan || "").trim().toUpperCase() !== collaborationSnapshot.sumber_pelanggan){
-        console.error("Sumber pelanggan tidak tersimpan sesuai pilihan:", {
-            expected: collaborationSnapshot.sumber_pelanggan,
-            actual: savedOrder.sumber_pelanggan
-        });
-        alert("Data service tersimpan, tetapi sumber pelanggan tidak tersimpan. Terapkan migration database terbaru, lalu coba lagi.");
-        return;
-    }
-
     try{
         const modalAmount = parseRupiah(document.getElementById("edit-modal-sparepart").value || "0");
         const modalOwner = document.getElementById("edit-sumber-modal-sparepart").value || "CEO";
@@ -1309,7 +1304,7 @@ const { data: savedOrder, error } = await client
     }
 
     let persistedOrder = savedOrder;
-    if(collaboration.teknisi === "UJANG"){
+    if(collaboration.teknisi === "UJANG" || collaboration.sumber === "UJANG"){
         const { data: savedOverride, error: overrideError } = await client
             .from("service_order_collaboration_overrides")
             .upsert({
