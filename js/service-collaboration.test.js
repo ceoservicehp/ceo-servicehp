@@ -65,7 +65,7 @@ test("applies the partner-origin percentage and gives the remainder to CEO", () 
     assert.equal(percentages.persenCeo, 40);
 });
 
-test("keeps the partner-origin split when the technician is CEO", () => {
+test("gives CEO the larger share when technician is CEO and customer comes from UJANG", () => {
     const percentages = collaboration.getPercentages({
         created_at: "2026-12-05T00:00:00.000Z",
         teknisi: "CEO",

@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS public.service_order_collaboration_overrides (
     service_order_id bigint PRIMARY KEY
         REFERENCES public.service_orders(id) ON DELETE CASCADE,
-    teknisi text NOT NULL CHECK (upper(trim(teknisi)) = 'UJANG'),
+    teknisi text NOT NULL CHECK (upper(trim(teknisi)) IN ('CEO', 'UJANG')),
     sumber_pelanggan text NOT NULL CHECK (upper(trim(sumber_pelanggan)) IN ('UJANG', 'CEO')),
     partner_name_snapshot text NOT NULL CHECK (length(trim(partner_name_snapshot)) > 0),
     persen_ujang numeric(5, 2) NOT NULL CHECK (persen_ujang >= 0 AND persen_ujang <= 100),
