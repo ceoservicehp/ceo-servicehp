@@ -72,8 +72,8 @@ test("keeps the partner-origin split when the technician is CEO", () => {
         sumber_pelanggan: "UJANG"
     }, [firstSettings]);
 
-    assert.equal(percentages.persenUjang, 60);
-    assert.equal(percentages.persenCeo, 40);
+    assert.equal(percentages.persenUjang, 40);
+    assert.equal(percentages.persenCeo, 60);
 });
 
 test("keeps all profit for CEO when both technician and customer are CEO", () => {

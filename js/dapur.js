@@ -159,7 +159,7 @@ function updateCollaborationLabels(){
                 : usesHistoricalSettings
                 ? "Transaksi ini memakai snapshot pengaturan saat dibuat; pengaturan terbaru hanya berlaku untuk transaksi baru. "
                 : "Skema mengikuti pengaturan yang berlaku untuk transaksi ini. ";
-        splitNote.textContent = `${explanation}Pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO, baik teknisinya ${partnerName} maupun CEO. Pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO jika teknisi ${partnerName}; jika teknisi CEO dan pelanggan CEO, 100% CEO.`;
+        splitNote.textContent = `${explanation}Jika teknisi ${partnerName}, pelanggan ${partnerName} = ${settings.partner_source_partner_percent}% ${partnerName} / ${100 - Number(settings.partner_source_partner_percent)}% CEO dan pelanggan CEO = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO. Jika teknisi CEO, pelanggan ${partnerName} = ${settings.partner_source_ceo_percent}% ${partnerName} / ${100 - Number(settings.partner_source_ceo_percent)}% CEO dan pelanggan CEO = 100% CEO.`;
     }
 }
 
@@ -910,7 +910,7 @@ function updateCollaborationPreview(){
     updateCollaborationLabels();
     if(helpEl){
         helpEl.textContent = v.sumber === "UJANG"
-            ? `${v.partnerName} sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO${v.teknisi === "CEO" ? " meskipun teknisinya CEO." : "."}`
+            ? `${v.partnerName} sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO${v.teknisi === "CEO" ? " (CEO mendapat bagian lebih besar)." : "."}`
             : v.teknisi === "UJANG"
                 ? `CEO sebagai sumber pelanggan: ${v.persenUjang}% ${v.partnerName} / ${v.persenCeo}% CEO.`
                 : "CEO sebagai sumber pelanggan dan teknisi: tidak ada pembagian dengan mitra.";

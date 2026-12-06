@@ -120,7 +120,9 @@
             ? Number(order.persen_ceo)
             : null;
         const configuredPartnerPercent = source === "UJANG"
-            ? settings.partner_source_partner_percent
+            ? (technician === "CEO"
+                ? settings.partner_source_ceo_percent
+                : settings.partner_source_partner_percent)
             : settings.partner_source_ceo_percent;
         const configuredCeoPercent = 100 - configuredPartnerPercent;
         const latestEffectiveAt = history.reduce((latest, item) => {
