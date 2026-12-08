@@ -383,7 +383,9 @@ function pdfDrawSummary(pdf, y, data, subtotal) {
   const transport = Number(data.transport || 0);
   const jasa      = Number(data.jasa || 0);
   const dibayar   = Number(data.amount_paid || 0);
-  const grand     = subtotal + transport + jasa;
+  const subtotalBeforePpn = subtotal + transport + jasa;
+  const ppn       = data.include_ppn === true ? Math.round(subtotalBeforePpn * 0.11) : 0;
+  const grand     = subtotalBeforePpn + ppn;
   const remaining = grand - dibayar;
 
   // Bangun rows dinamis
@@ -391,6 +393,7 @@ function pdfDrawSummary(pdf, y, data, subtotal) {
   rows.push({ label: "Subtotal", value: subtotal });
   if (transport > 0) rows.push({ label: "Transport", value: transport });
   if (jasa > 0)      rows.push({ label: "Jasa",      value: jasa });
+  if (data.include_ppn === true) rows.push({ label: "PPN 11%", value: ppn });
   if (dibayar > 0)   rows.push({ label: "Dibayar",   value: dibayar });
 
   let extraRow = null;

@@ -213,10 +213,19 @@ if(data.sparepart){
   document.getElementById("trans-total").textContent = rupiah(data.transport || 0);
   document.getElementById("jasa-total").textContent = rupiah(data.jasa || 0);
 
-  const grand =
+  const subtotalBeforePpn =
   subtotal +
   (data.transport || 0) +
   (data.jasa || 0);
+const ppn = data.include_ppn === true
+  ? Math.round(subtotalBeforePpn * 0.11)
+  : 0;
+const grand = subtotalBeforePpn + ppn;
+const ppnRow = document.getElementById("row-ppn");
+if(data.include_ppn === true){
+  document.getElementById("ppn-total").textContent = rupiah(ppn);
+  if(ppnRow) ppnRow.style.display = "flex";
+}
 
 document.getElementById("grand-total").textContent = rupiah(grand);
 

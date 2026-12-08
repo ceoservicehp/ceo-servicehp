@@ -254,7 +254,15 @@
         <div><label>Total Jenis Perbaikan / Sparepart</label><input type="text" id="edit-total-sparepart" class="rupiah-input" readonly></div>
         <div><label>Biaya Transport</label><input type="text" id="edit-transport" class="rupiah-input"></div>
         <div><label>Biaya Jasa</label><input type="text" id="edit-jasa" class="rupiah-input"></div>
-        <div><label>Total Tagihan</label><input type="text" id="edit-total" class="rupiah-input" readonly></div>
+        <div><label>Total Sebelum PPN</label><input type="text" id="edit-total" class="rupiah-input" readonly></div>
+        <div class="span-2">
+          <div class="checkbox-card">
+            <label for="edit-include-ppn"><input type="checkbox" id="edit-include-ppn"> Tambahkan PPN 11% ke invoice ini</label>
+          </div>
+          <small class="field-help">Pilihan ini hanya berlaku untuk transaksi service ini.</small>
+        </div>
+        <div><label>PPN 11%</label><input type="text" id="edit-ppn" class="rupiah-input" readonly></div>
+        <div><label>Total Tagihan Termasuk PPN</label><input type="text" id="edit-grand-total" class="rupiah-input" readonly></div>
       </div>
     </section>
 

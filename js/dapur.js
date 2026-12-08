@@ -676,10 +676,12 @@ function renderTable(){
         if(row.status==="selesai") statusClass="status-selesai";
         if(row.status==="batal") statusClass="status-batal";
 
-        const totalKeseluruhan =
-            (row.total_sparepart || 0) +
-            (row.transport || 0) +
-            (row.jasa || 0);
+        const totalSebelumPpn =
+            Number(row.total_sparepart || 0) +
+            Number(row.transport || 0) +
+            Number(row.jasa || 0);
+        const totalKeseluruhan = totalSebelumPpn
+            + (row.include_ppn === true ? Math.round(totalSebelumPpn * 0.11) : 0);
 
 
         const tanggal = row.created_at
@@ -901,6 +903,13 @@ function updateCollaborationPreview(){
     const v = getCollaborationValues();
     const totalEl = document.getElementById("edit-total");
     if(totalEl) totalEl.value = formatRupiahInput(String(v.total));
+    const ppn = document.getElementById("edit-include-ppn")?.checked
+        ? Math.round(v.total * 0.11)
+        : 0;
+    const ppnEl = document.getElementById("edit-ppn");
+    const grandTotalEl = document.getElementById("edit-grand-total");
+    if(ppnEl) ppnEl.value = formatRupiahInput(String(ppn));
+    if(grandTotalEl) grandTotalEl.value = formatRupiahInput(String(v.total + ppn));
 
     const sumberEl = document.getElementById("edit-sumber-pelanggan");
     const helpEl = document.getElementById("sumberHelp");
@@ -972,6 +981,10 @@ function initUI(){
     });
     document.getElementById("edit-use-latest-collaboration-settings")
         ?.addEventListener("change", updateCollaborationPreview);
+    document.getElementById("edit-include-ppn")?.addEventListener("change", ()=>{
+        updateCollaborationPreview();
+        hitungPembayaran();
+    });
 
     ["edit-transport","edit-jasa","edit-modal-sparepart"].forEach(id=>{
         document.getElementById(id)?.addEventListener("input", ()=>{
@@ -1078,6 +1091,7 @@ function initUI(){
         
         document.getElementById("edit-total").value =
         formatRupiahInput((data.total ?? 0).toString());;
+        document.getElementById("edit-include-ppn").checked = data.include_ppn === true;
         /* ===== LOAD DATA TOP ===== */
         document.getElementById("edit-use-top").checked = data.use_top || false;
         document.getElementById("edit-top-days").value = data.top_days || 0;
@@ -1255,6 +1269,7 @@ const { data: savedOrder, error } = await client
       transport: collaboration.transport,
       jasa: collaboration.jasa,
       total: collaboration.total,
+      include_ppn: document.getElementById("edit-include-ppn").checked,
       status: newStatus,
       garansi: document.getElementById("edit-garansi").value || null,
       tanggal_selesai: tanggalSelesai,
@@ -1400,7 +1415,11 @@ function removePart(index){
 /* ================= HITUNG PEMBAYARAN (TOP) ================= */
 function hitungPembayaran(){
 
-const total = parseRupiah(document.getElementById("edit-total").value);
+const totalSebelumPpn = parseRupiah(document.getElementById("edit-total").value);
+const ppn = document.getElementById("edit-include-ppn")?.checked
+  ? Math.round(totalSebelumPpn * 0.11)
+  : 0;
+const total = totalSebelumPpn + ppn;
 const paid = parseRupiah(document.getElementById("edit-amount-paid").value);
   const useTop = document.getElementById("edit-use-top")?.checked || false;
   const topDays = parseInt(document.getElementById("edit-top-days")?.value) || 0;
