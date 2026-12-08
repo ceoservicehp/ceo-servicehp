@@ -440,6 +440,14 @@ function isLaptopOrDrone(row){ return isLaptop(row) || isDrone(row); }
 function isHpService(row){ return !isLaptopOrDrone(row); }
 function isUjangJob(row){ return String(row?.teknisi || "").trim().toUpperCase() === "UJANG"; }
 
+function getServiceInvoiceAmounts(row){
+    const subtotal = Number(row?.total_sparepart || 0)
+        + Number(row?.transport || 0)
+        + Number(row?.jasa || 0);
+    const ppn = row?.include_ppn === true ? Math.round(subtotal * 0.11) : 0;
+    return { ppn, total: subtotal + ppn };
+}
+
 /* Pemasukan yang benar-benar menjadi hak CEO.
    - Teknisi CEO: pemasukan CEO mengikuti pembayaran pelanggan.
    - Teknisi UJANG: pemasukan CEO HANYA bagian/hak CEO dari laba service.
@@ -463,14 +471,18 @@ function getCeoRecognizedIncome(row){
 
 function updateDeviceSummary(prefix, rows = []){
     if(prefix !== "laptop") return;
-    let billing=0, capital=0, profit=0, bmn=0;
+    let billing=0, invoicePpn=0, capital=0, profit=0, bmn=0;
     rows.forEach(row=>{
         const f=row._device_finance;
-        billing += f ? Number(f.total_tagihan||0) : Number(row.total||0);
+        const invoice = getServiceInvoiceAmounts(row);
+        billing += invoice.total;
+        invoicePpn += invoice.ppn;
         if(f){ capital += Number(f.modal_teknisi||0); profit += Number(f.keuntungan_ceo||0); bmn += Number(f.hak_bmn||0); }
     });
     const set=(id,val)=>{const el=document.getElementById(id); if(el) el.textContent=rupiah(val)};
     set("laptopTotalBilling",billing); set("laptopTotalCapital",capital); set("laptopTotalProfit",profit); set("laptopTotalBmn",bmn);
+    const ppnHelp=document.getElementById("laptopTotalPpnHelp");
+    if(ppnHelp) ppnHelp.textContent=`Termasuk PPN invoice ${rupiah(invoicePpn)}; kalkulator internal terpisah`;
 }
 
 
@@ -1105,9 +1117,10 @@ function renderByTab(income = incomeData, expense = expenseData, laptop = laptop
 else if(currentTab === "laptop"){
     if(laptopWrapper) laptopWrapper.style.display = "block";
     const tbody=document.getElementById("laptopTable"); if(!tbody) return; tbody.innerHTML="";
-    if(!laptop.length){ tbody.innerHTML='<tr><td colspan="11">Tidak ada service Laptop & Drone pada periode ini.</td></tr>'; return; }
+    if(!laptop.length){ tbody.innerHTML='<tr><td colspan="13">Tidak ada service Laptop & Drone pada periode ini.</td></tr>'; return; }
     laptop.forEach((row,i)=>{
         const f=row._device_finance;
+        const invoice=getServiceInvoiceAmounts(row);
         const device=[row.kategori_perangkat,row.tipe_model||row.brand].filter(Boolean).join(" · ")||"-";
         const date=row.tanggal_selesai?new Date(row.tanggal_selesai).toLocaleDateString("id-ID"):"-";
         tbody.innerHTML += `<tr>
@@ -1119,7 +1132,9 @@ else if(currentTab === "laptop"){
           <td>${f?rupiah(f.harga_ceo):"-"}</td>
           <td>${f?`${rupiah(f.hak_bmn)} <small>(${Number(f.bmn_percent)}%)</small>`:"-"}</td>
           <td>${f?`${rupiah(f.ppn_amount)} <small>(${Number(f.ppn_percent)}%)</small>`:"-"}</td>
-          <td><strong>${f?rupiah(f.total_tagihan):rupiah(row.total||0)}</strong>${f&&Number(row.total||0)!==Number(f.total_tagihan||0)?`<small class="device-row-sub warn">Dapur: ${rupiah(row.total||0)}</small>`:""}</td>
+          <td>${f?rupiah(f.total_tagihan):'<span class="calc-empty">Belum diatur</span>'}</td>
+          <td>${row.include_ppn === true ? rupiah(invoice.ppn) : "-"}</td>
+          <td><strong>${rupiah(invoice.total)}</strong></td>
           <td>${rupiah(row.amount_paid||0)}</td>
           <td><button type="button" class="btn-small device-calc-btn" data-device-order="${row.id}"><i class="fa-solid fa-calculator"></i> ${f?"Edit":"Atur"}</button></td>
         </tr>`;
