@@ -7,14 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-download-pdf-v2">
+  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-history-v1">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/role_guard.js"></script>
-  <script defer src="js/kwitansi.js?v=20261224-download-pdf-v2"></script>
+  <script defer src="js/kwitansi.js?v=20261224-history-v1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -167,11 +167,20 @@
         </div>
         <span id="historyCount" class="history-count">Memuat...</span>
       </div>
+      <div class="history-controls">
+        <label class="history-select-all"><input id="selectAllHistory" type="checkbox"> Pilih semua di halaman</label>
+        <button id="deleteSelectedReceipts" type="button" class="danger" disabled>Hapus terpilih (0)</button>
+      </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Jumlah</th><th>Kelola</th></tr></thead>
-          <tbody id="receiptHistory"><tr><td colspan="5">Memuat riwayat...</td></tr></tbody>
+          <thead><tr><th>Pilih</th><th>No.</th><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Jumlah</th><th>Kelola</th></tr></thead>
+          <tbody id="receiptHistory"><tr><td colspan="7">Memuat riwayat...</td></tr></tbody>
         </table>
+      </div>
+      <div class="history-pagination" aria-label="Navigasi halaman riwayat kwitansi">
+        <button id="historyPrevious" type="button" class="secondary" disabled>Sebelumnya</button>
+        <span id="historyPageInfo">Halaman 1 dari 1</span>
+        <button id="historyNext" type="button" class="secondary" disabled>Selanjutnya</button>
       </div>
     </section>
   </main>

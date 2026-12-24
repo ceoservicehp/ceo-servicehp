@@ -35,6 +35,15 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .history-heading h2{margin:0}
 .history-heading p{margin:4px 0 0;color:#718087;font-size:11px}
 .history-count{padding:6px 10px;border-radius:999px;background:#eff7f8;color:#1f6f78;font-size:11px;font-weight:750;white-space:nowrap}
+.history-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.history-select-all{display:flex;align-items:center;gap:8px;color:#58696f;font-size:12px;font-weight:650}
+.history-select-all input{width:16px;height:16px;margin:0;accent-color:#1f6f78}
+.history-controls button.danger{padding:8px 11px;background:#fff0f0;color:#a52c35;font-size:11px}
+.history-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px}
+.history-pagination button{padding:7px 10px;font-size:11px}
+.history-pagination span{min-width:100px;text-align:center;color:#58696f;font-size:12px;font-weight:650}
+.history-select-row{width:16px!important;height:16px!important;accent-color:#1f6f78}
+.history-row-number{text-align:center;font-weight:700;color:#315b61}
 .history-actions{display:flex;gap:5px;flex-wrap:wrap}
 .history-panel .history-actions button{padding:7px 9px;background:#e8f4f5;color:#1f6f78;font-size:10px}
 .history-panel .history-actions button.danger{background:#fff0f0;color:#a52c35}
@@ -78,8 +87,10 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .intro{animation:rise-in .38s ease both}
 .receipt:not([hidden]){animation:receipt-enter .35s ease both}
 @keyframes receipt-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.receipt.receipt-opening{animation:receipt-opening .48s cubic-bezier(.2,.8,.2,1) both}
+@keyframes receipt-opening{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:850px){.workspace{grid-template-columns:1fr}.page{margin:20px auto}.receipt{padding:22px}.receipt-letterhead{grid-template-columns:1fr;gap:10px}.receipt-brand{align-items:center;min-height:80px}.receipt-brand strong{font-size:20px}.company-contact{text-align:center}.receipt-title h3{font-size:19px}.receipt-footer{grid-template-columns:1fr 1fr;gap:12px}.signature{width:100%}}
 @media print{@page{size:A4 portrait;margin:12mm}body{background:#fff}.topbar,.page>.intro,.workspace,.history-panel{display:none!important}.page{max-width:none;padding:0;margin:0}.receipt{display:block!important;max-width:none;margin:0;padding:12px 14px;box-shadow:none;border:1px solid #222;min-height:270mm}.receipt-letterhead{grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:18px;padding-bottom:12px}.receipt-brand{align-items:flex-start;justify-content:center;min-height:82px}.receipt-brand strong{font-size:22px}.receipt-brand span{font-size:10px}.company-contact{font-size:9px;text-align:right}.receipt-title{padding:12px 0 15px}.receipt-content{padding-top:0}.receipt-intro{margin-bottom:17px}.receipt-items{font-size:10px}.receipt-items th,.receipt-items td{padding:7px}.receipt-bank{margin:9px 0}.receipt-totals{margin-top:10px}.receipt-totals>div{padding:4px 0}.receipt-footer{margin-top:20px;min-height:135px}.verification-qr{width:108px;height:108px}.signature-space{height:52px}}
-@media(max-width:620px){.topbar{padding:12px 16px;flex-wrap:wrap;gap:12px}.topbar nav{gap:12px}.page{padding:0 14px}.panel{padding:16px}.form-grid{grid-template-columns:1fr}.history-heading{align-items:flex-start}.history-actions{min-width:170px}}
+@media(max-width:620px){.topbar{padding:12px 16px;flex-wrap:wrap;gap:12px}.topbar nav{gap:12px}.page{padding:0 14px}.panel{padding:16px}.form-grid{grid-template-columns:1fr}.history-heading{align-items:flex-start}.history-actions{min-width:170px}.history-controls{align-items:flex-start;flex-direction:column}.history-pagination{gap:8px}.history-pagination button{padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.receipt,.receipt *{animation:none!important;transition:none!important}}

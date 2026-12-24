@@ -1,11 +1,15 @@
 "use strict";
 
 const client = window.supabaseClient;
+const HISTORY_PAGE_SIZE = 10;
 let serviceOrders = [];
 let currentUser = null;
 let activeReceipt = null;
 let editingReceiptId = null;
 let editingReceiptUnitsLocked = false;
+let historyPage = 1;
+let historyTotal = 0;
+const selectedReceiptIds = new Set();
 const receiptSelectFields = "id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at";
 
 function rupiah(value){
@@ -615,29 +619,58 @@ async function createReceipt(){
         document.querySelectorAll(".order-check").forEach(input => { input.disabled = false; });
     }
     renderReceipt(data);
-    setStatus(isEditing ? "Perubahan kwitansi tersimpan." : "Kwitansi tersimpan. Periksa pratinjau sebelum dicetak.",true);
-    await loadHistory();
+    setStatus(isEditing ? "Perubahan kwitansi tersimpan." : "Kwitansi tersimpan. Periksa pratinjau lalu unduh PDF.",true);
+    await loadHistory(true);
 }
 
-async function loadHistory(){
+function updateHistoryControls(){
+    const totalPages = Math.max(1,Math.ceil(historyTotal / HISTORY_PAGE_SIZE));
+    const checkboxes = Array.from(document.querySelectorAll("#receiptHistory [data-receipt-select]"));
+    const selectedOnPage = checkboxes.filter(input => input.checked).length;
+    const selectAll = document.getElementById("selectAllHistory");
+    selectAll.checked = checkboxes.length > 0 && selectedOnPage === checkboxes.length;
+    selectAll.indeterminate = selectedOnPage > 0 && selectedOnPage < checkboxes.length;
+
+    const deleteButton = document.getElementById("deleteSelectedReceipts");
+    deleteButton.textContent = `Hapus terpilih (${selectedReceiptIds.size})`;
+    deleteButton.disabled = selectedReceiptIds.size === 0;
+    document.getElementById("historyPageInfo").textContent = `Halaman ${historyPage} dari ${totalPages}`;
+    document.getElementById("historyPrevious").disabled = historyPage <= 1;
+    document.getElementById("historyNext").disabled = historyPage >= totalPages;
+}
+
+async function loadHistory(resetPage=false){
+    if(resetPage) historyPage = 1;
     const body = document.getElementById("receiptHistory");
     const count = document.getElementById("historyCount");
-    const {data,error} = await client.from("service_receipts")
-        .select("id,recipient_name,amount,receipt_date,created_at")
+    const {data,error,count:totalCount} = await client.from("service_receipts")
+        .select("id,recipient_name,amount,receipt_date,created_at",{count:"exact"})
         .order("id",{ascending:false})
-        .limit(30);
+        .range((historyPage - 1) * HISTORY_PAGE_SIZE,historyPage * HISTORY_PAGE_SIZE - 1);
     if(error){
         console.error("Gagal memuat riwayat kwitansi:",error);
         count.textContent = "Gagal dimuat";
-        body.innerHTML = `<tr><td colspan="5">Gagal memuat riwayat kwitansi.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7">Gagal memuat riwayat kwitansi.</td></tr>`;
+        historyTotal = 0;
+        updateHistoryControls();
         return;
     }
-    count.textContent = `${data?.length || 0} kwitansi`;
+    historyTotal = Number(totalCount ?? data?.length ?? 0);
+    count.textContent = `${historyTotal} kwitansi`;
+    const totalPages = Math.max(1,Math.ceil(historyTotal / HISTORY_PAGE_SIZE));
+    if(historyPage > totalPages){
+        historyPage = totalPages;
+        await loadHistory();
+        return;
+    }
     if(!data?.length){
-        body.innerHTML = `<tr><td colspan="5">Belum ada kwitansi.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7">Belum ada kwitansi.</td></tr>`;
+        updateHistoryControls();
         return;
     }
-    body.innerHTML = data.map(receipt => `<tr>
+    body.innerHTML = data.map((receipt,index) => `<tr>
+        <td><input class="history-select-row" type="checkbox" data-receipt-select data-receipt-id="${escapeHtml(receipt.id)}" aria-label="Pilih kwitansi ${escapeHtml(formatReceiptNumber(receipt))}" ${selectedReceiptIds.has(String(receipt.id)) ? "checked" : ""}></td>
+        <td class="history-row-number">${(historyPage - 1) * HISTORY_PAGE_SIZE + index + 1}</td>
         <td>${escapeHtml(formatReceiptNumber(receipt))}</td>
         <td>${escapeHtml(formatDate(receipt.receipt_date))}</td>
         <td>${escapeHtml(receipt.recipient_name)}</td>
@@ -648,6 +681,7 @@ async function loadHistory(){
             <button type="button" class="danger" data-receipt-action="delete" data-receipt-id="${escapeHtml(receipt.id)}">Hapus</button>
         </td>
     </tr>`).join("");
+    updateHistoryControls();
 }
 
 async function openSavedReceipt(id){
@@ -661,7 +695,15 @@ async function openSavedReceipt(id){
         return setStatus(`Gagal membuka kwitansi: ${error.message}`);
     }
     renderReceipt(data);
-    setStatus("Kwitansi tersimpan dibuka untuk dicetak.",true);
+    animateReceiptPreviewOpen();
+    setStatus("Kwitansi tersimpan siap diunduh.",true);
+}
+
+function animateReceiptPreviewOpen(){
+    const preview = document.getElementById("previewPanel");
+    preview.classList.remove("receipt-opening");
+    void preview.offsetWidth;
+    preview.classList.add("receipt-opening");
 }
 
 async function editSavedReceipt(id){
@@ -714,6 +756,7 @@ async function deleteReceipt(id){
         console.error("Gagal menghapus kwitansi:",error);
         return setStatus(`Gagal menghapus kwitansi: ${error.message}`);
     }
+    selectedReceiptIds.delete(String(id));
     if(String(activeReceipt?.id) === String(id)){
         activeReceipt = null;
         document.getElementById("previewPanel").hidden = true;
@@ -721,6 +764,41 @@ async function deleteReceipt(id){
     }
     if(String(editingReceiptId) === String(id)) clearReceiptEditMode();
     setStatus("Kwitansi berhasil dihapus.",true);
+    await loadHistory();
+}
+
+async function deleteSelectedReceipts(){
+    const ids = Array.from(selectedReceiptIds);
+    if(!ids.length) return;
+    if(!confirm(`Hapus ${ids.length} kwitansi terpilih secara permanen? Tindakan ini tidak dapat dibatalkan.`)) return;
+
+    const button = document.getElementById("deleteSelectedReceipts");
+    button.disabled = true;
+    let result;
+    try{
+        result = await client.from("service_receipts").delete().in("id",ids);
+    }catch(error){
+        console.error("Gagal menghapus kwitansi terpilih:",error);
+        setStatus(`Gagal menghapus kwitansi terpilih: ${error.message || "Koneksi bermasalah."}`);
+        updateHistoryControls();
+        return;
+    }
+    const {error} = result;
+    if(error){
+        console.error("Gagal menghapus kwitansi terpilih:",error);
+        setStatus(`Gagal menghapus kwitansi terpilih: ${error.message}`);
+        updateHistoryControls();
+        return;
+    }
+
+    ids.forEach(id => selectedReceiptIds.delete(String(id)));
+    if(ids.includes(String(activeReceipt?.id))){
+        activeReceipt = null;
+        document.getElementById("previewPanel").hidden = true;
+        document.getElementById("downloadReceiptPdf").hidden = true;
+    }
+    if(ids.includes(String(editingReceiptId))) clearReceiptEditMode();
+    setStatus(`${ids.length} kwitansi berhasil dihapus.`,true);
     await loadHistory();
 }
 
@@ -764,6 +842,41 @@ document.addEventListener("DOMContentLoaded",async()=>{
         if(isOther) input.focus();
     });
     document.getElementById("downloadReceiptPdf").addEventListener("click",downloadReceiptPdf);
+    document.getElementById("selectAllHistory").addEventListener("change",event=>{
+        document.querySelectorAll("#receiptHistory [data-receipt-select]").forEach(input=>{
+            const id = String(input.dataset.receiptId);
+            if(event.target.checked){
+                selectedReceiptIds.add(id);
+                input.checked = true;
+            }else{
+                selectedReceiptIds.delete(id);
+                input.checked = false;
+            }
+        });
+        updateHistoryControls();
+    });
+    document.getElementById("receiptHistory").addEventListener("change",event=>{
+        const checkbox = event.target.closest("[data-receipt-select]");
+        if(!checkbox) return;
+        const id = String(checkbox.dataset.receiptId);
+        if(checkbox.checked) selectedReceiptIds.add(id);
+        else selectedReceiptIds.delete(id);
+        updateHistoryControls();
+    });
+    document.getElementById("deleteSelectedReceipts").addEventListener("click",deleteSelectedReceipts);
+    document.getElementById("historyPrevious").addEventListener("click",()=>{
+        if(historyPage > 1){
+            historyPage--;
+            loadHistory();
+        }
+    });
+    document.getElementById("historyNext").addEventListener("click",()=>{
+        const totalPages = Math.max(1,Math.ceil(historyTotal / HISTORY_PAGE_SIZE));
+        if(historyPage < totalPages){
+            historyPage++;
+            loadHistory();
+        }
+    });
     document.getElementById("receiptHistory").addEventListener("click",event=>{
         const button = event.target.closest("[data-receipt-action]");
         if(!button) return;
