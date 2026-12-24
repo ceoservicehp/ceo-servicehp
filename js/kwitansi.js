@@ -473,7 +473,7 @@ function downloadReceiptPdf(){
         pdf.setFontSize(7.5);
         pdf.setTextColor(49,91,97);
         const bankLines = pdf.splitTextToSize(
-            `${receipt.bank_name || "-"}\nNo Rekening ${receipt.bank_account || "-"}\nA.n ${receipt.bank_holder || "-"}`,
+            `${receipt.bank_name || "-"}\nNo Rekening ${receipt.bank_account || "-"}\na.n ${receipt.bank_holder || "-"}`,
             82
         );
         pdf.text(bankLines,margin,summaryY + 8,{lineHeightFactor:1.4});
