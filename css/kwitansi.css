@@ -61,9 +61,9 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .receipt-content{padding-top:2px}
 .receipt-intro{display:grid;gap:11px;margin-bottom:22px}
 .receipt-intro div{display:grid;grid-template-columns:150px 1fr;gap:12px;font-size:12px}
-.receipt-intro span,.payment-title{font-weight:750}
+.receipt-intro span{font-weight:750;text-align:right}
+.payment-title{width:150px;font-size:12px;margin:0 0 8px;font-weight:750;text-align:right}
 .receipt-intro strong{font-weight:600}
-.payment-title{font-size:12px;margin:0 0 8px}
 .receipt-table-wrap{overflow:visible}
 .receipt-items{font-size:11px}
 .receipt-items th{background:#eff7f8;color:#315b61}

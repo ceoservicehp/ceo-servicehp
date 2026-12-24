@@ -416,11 +416,11 @@ function downloadReceiptPdf(){
             pdf.setFont("helvetica","bold");
             pdf.setFontSize(9);
             pdf.setTextColor(55,67,71);
-            pdf.text(label,margin,y);
+            pdf.text(label,margin + 47,y,{align:"right"});
             pdf.setFont("helvetica","normal");
             pdf.setTextColor(35,47,51);
-            const lines = pdf.splitTextToSize(String(value || "-"),contentWidth - 37);
-            pdf.text(lines,margin + 37,y);
+            const lines = pdf.splitTextToSize(String(value || "-"),contentWidth - 51);
+            pdf.text(lines,margin + 51,y);
             y += Math.max(5,lines.length * 4.2) + 2;
         };
         addLabeledText("Sudah diterima dari:",receipt.recipient_name);
@@ -429,7 +429,7 @@ function downloadReceiptPdf(){
         pdf.setFont("helvetica","bold");
         pdf.setFontSize(9);
         pdf.setTextColor(35,47,51);
-        pdf.text("Untuk pembayaran:",margin,y + 1);
+        pdf.text("Untuk pembayaran:",margin + 47,y + 1,{align:"right"});
         const rows = snapshots.length ? snapshots.map((snapshot,index)=>{
             const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ")
                 || `Unit service #${snapshot.id}`;
