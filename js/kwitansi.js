@@ -274,7 +274,7 @@ function renderReceipt(receipt){
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
     document.getElementById("previewBank").innerHTML =
-        `<strong>Rekening Bank</strong><span class="receipt-bank-detail">${escapeHtml(receipt.bank_name || "-")}<br>Nomor Rekening ${escapeHtml(receipt.bank_account || "-")}<br>Nama Rekening ${escapeHtml(receipt.bank_holder || "-")}</span>`;
+        `<strong>Rekening Bank</strong><span class="receipt-bank-detail">${escapeHtml(receipt.bank_name || "-")}<br>No Rekening ${escapeHtml(receipt.bank_account || "-")}<br>a.n ${escapeHtml(receipt.bank_holder || "-")}</span>`;
     document.getElementById("previewDate").textContent = `Jakarta, ${formatDate(receipt.receipt_date)}`;
     const issuerName = receipt.issuer_name || "CEO Part & Service";
     const issuerElement = document.getElementById("previewIssuer");
@@ -473,7 +473,7 @@ function downloadReceiptPdf(){
         pdf.setFontSize(7.5);
         pdf.setTextColor(49,91,97);
         const bankLines = pdf.splitTextToSize(
-            `${receipt.bank_name || "-"}\nNomor Rekening ${receipt.bank_account || "-"}\nNama Rekening ${receipt.bank_holder || "-"}`,
+            `${receipt.bank_name || "-"}\nNo Rekening ${receipt.bank_account || "-"}\nA.n ${receipt.bank_holder || "-"}`,
             82
         );
         pdf.text(bankLines,margin,summaryY + 8,{lineHeightFactor:1.4});
