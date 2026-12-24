@@ -274,9 +274,18 @@ function renderReceipt(receipt){
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
     document.getElementById("previewBank").innerHTML =
-        `<strong>Rekening Bank</strong>${escapeHtml(receipt.bank_name)}<br>Nomor Rekening ${escapeHtml(receipt.bank_account)}<br>a.n ${escapeHtml(receipt.bank_holder)}`;
+        `<strong>Rekening Bank</strong><span class="receipt-bank-detail">${escapeHtml(receipt.bank_name || "-")}<br>Nomor Rekening ${escapeHtml(receipt.bank_account || "-")}<br>Nama Rekening ${escapeHtml(receipt.bank_holder || "-")}</span>`;
     document.getElementById("previewDate").textContent = `Jakarta, ${formatDate(receipt.receipt_date)}`;
-    document.getElementById("previewIssuer").textContent = receipt.issuer_name || "CEO Part & Service";
+    const issuerName = receipt.issuer_name || "CEO Part & Service";
+    const issuerElement = document.getElementById("previewIssuer");
+    issuerElement.textContent = issuerName;
+    const measurementCanvas = document.createElement("canvas");
+    const measurementContext = measurementCanvas.getContext("2d");
+    if(measurementContext){
+        measurementContext.font = window.getComputedStyle(issuerElement).font;
+        const lineWidth = Math.min(210,Math.max(90,measurementContext.measureText(issuerName).width + 20));
+        document.querySelector(".signature-space").style.width = `${lineWidth}px`;
+    }
     const snapshots = Array.isArray(receipt.order_snapshots) ? receipt.order_snapshots : [];
     const subtotal = snapshots.reduce((sum,snapshot) =>
         sum + Number(snapshot.total_invoice ?? (Number(snapshot.subtotal || 0) + Number(snapshot.ppn || 0))),0);
@@ -460,11 +469,11 @@ function downloadReceiptPdf(){
         pdf.setFontSize(8.5);
         pdf.setTextColor(31,111,120);
         pdf.text("Rekening Bank",margin,summaryY + 3);
-        pdf.setFont("helvetica","normal");
+        pdf.setFont("helvetica","bold");
         pdf.setFontSize(7.5);
-        pdf.setTextColor(70,82,87);
+        pdf.setTextColor(49,91,97);
         const bankLines = pdf.splitTextToSize(
-            `${receipt.bank_name || "-"}\nNomor Rekening ${receipt.bank_account || "-"}\na.n ${receipt.bank_holder || "-"}`,
+            `${receipt.bank_name || "-"}\nNomor Rekening ${receipt.bank_account || "-"}\nNama Rekening ${receipt.bank_holder || "-"}`,
             82
         );
         pdf.text(bankLines,margin,summaryY + 8,{lineHeightFactor:1.4});
@@ -487,6 +496,8 @@ function downloadReceiptPdf(){
         pdf.line(totalsX,totalY + 1,totalsRight,totalY + 1);
         totalY += 6;
         addTotal("Total pembayaran",rupiah(total),true);
+        pdf.setDrawColor(55,67,71);
+        pdf.line(totalsX,totalY - 3,totalsRight,totalY - 3);
 
         const signY = Math.max(summaryY + summaryHeight, totalY) + signatureGap;
         pdf.setDrawColor(220,229,232);
@@ -505,11 +516,12 @@ function downloadReceiptPdf(){
         pdf.setFont("helvetica","bold");
         pdf.setFontSize(8.5);
         pdf.setTextColor(31,111,120);
-        pdf.text("Scan untuk Verifikasi",margin + 7,signY + 39);
+        const verificationCenter = margin + 10 + 14;
+        pdf.text("Scan untuk Verifikasi",verificationCenter,signY + 39,{align:"center"});
         pdf.setFont("helvetica","normal");
         pdf.setFontSize(7.5);
         pdf.setTextColor(95,105,109);
-        pdf.text("Validasi keaslian kwitansi",margin + 7,signY + 44);
+        pdf.text("Validasi keaslian kwitansi",verificationCenter,signY + 44,{align:"center"});
 
         const signatureCenter = (pageWidth / 2 + pageWidth - margin) / 2;
         pdf.setFont("helvetica","normal");
@@ -520,15 +532,19 @@ function downloadReceiptPdf(){
         pdf.text("Hormat Kami,",signatureCenter,signY + 14,{align:"center"});
         pdf.setTextColor(95,105,109);
         pdf.setDrawColor(90,100,103);
-        pdf.line(signatureCenter - 32.5,signY + 31,signatureCenter + 32.5,signY + 31);
+        const issuerName = receipt.issuer_name || "CEO Part & Service";
         pdf.setFont("helvetica","bold");
-        pdf.setFontSize(12);
+        pdf.setFontSize(10.5);
+        const issuerLineWidth = Math.min(55,Math.max(18,pdf.getTextWidth(issuerName) + 6));
+        pdf.line(signatureCenter - issuerLineWidth / 2,signY + 36,signatureCenter + issuerLineWidth / 2,signY + 36);
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(10.5);
         pdf.setTextColor(31,111,120);
-        pdf.text(receipt.issuer_name || "CEO Part & Service",signatureCenter,signY + 38,{align:"center"});
+        pdf.text(issuerName,signatureCenter,signY + 43,{align:"center"});
         pdf.setFont("helvetica","italic");
         pdf.setFontSize(8);
         pdf.setTextColor(95,105,109);
-        pdf.text("Cellular Engineering Officer",signatureCenter,signY + 44,{align:"center"});
+        pdf.text("Cellular Engineering Officer",signatureCenter,signY + 49,{align:"center"});
 
         const pageCount = pdf.internal.getNumberOfPages();
         for(let page = 1;page <= pageCount;page++){
