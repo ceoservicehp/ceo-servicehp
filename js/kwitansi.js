@@ -168,8 +168,10 @@ function updateAmountWords(){
 }
 
 function formatReceiptNumber(receipt){
-    const year = String(receipt.receipt_date || receipt.created_at || todayLocal()).slice(0,4);
-    return `KWITANSI/CEO/${year}/${String(receipt.id).padStart(6,"0")}`;
+    const date = String(receipt.receipt_date || receipt.created_at || todayLocal()).slice(0,10);
+    const month = Number(date.slice(5,7));
+    const romanMonths = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+    return `${String(receipt.id).padStart(3,"0")}/CEO/${romanMonths[month - 1]}/${date.slice(0,4)}`;
 }
 
 function formatDate(value){
