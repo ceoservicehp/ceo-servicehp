@@ -7,12 +7,10 @@ let currentUser = null;
 let activeReceipt = null;
 let editingReceiptId = null;
 let editingReceiptUnitsLocked = false;
-let currentProfileSignatureUrl = "";
-let receiptSignaturePromise = Promise.resolve({image:null,url:"",warning:""});
 let historyPage = 1;
 let historyTotal = 0;
 const selectedReceiptIds = new Set();
-const receiptSelectFields = "id,created_by,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at";
+const receiptSelectFields = "id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at";
 
 function rupiah(value){
     return "Rp " + Number(value || 0).toLocaleString("id-ID");
@@ -270,63 +268,6 @@ function formatDate(value){
     });
 }
 
-function getPublicSignatureUrl(path){
-    const value = String(path || "").trim();
-    if(!value) return "";
-    if(/^https?:\/\//i.test(value)) return value;
-    const {data,error} = client.storage.from("signature_url").getPublicUrl(value);
-    if(error) throw error;
-    return data?.publicUrl || "";
-}
-
-async function loadReceiptSignature(receipt){
-    const previewImage = document.getElementById("receiptSignatureImage");
-    previewImage.hidden = true;
-    previewImage.removeAttribute("src");
-    if(!receipt.created_by) return {image:null,url:"",warning:""};
-
-    try{
-        let signaturePath = "";
-        if(currentUser && String(receipt.created_by) === String(currentUser.id)){
-            signaturePath = currentProfileSignatureUrl;
-        }else{
-            const {data,error} = await client.from("profiles")
-                .select("signature_url")
-                .eq("id",receipt.created_by)
-                .maybeSingle();
-            if(error) throw error;
-            signaturePath = data?.signature_url || "";
-        }
-
-        const url = getPublicSignatureUrl(signaturePath);
-        if(!url){
-            return {image:null,url:"",warning:"Tanda tangan digital belum tersedia di profil penandatangan."};
-        }
-
-        const image = await new Promise((resolve,reject)=>{
-            const loadedImage = new Image();
-            loadedImage.crossOrigin = "anonymous";
-            loadedImage.onload = ()=>resolve(loadedImage);
-            loadedImage.onerror = ()=>reject(new Error("File tanda tangan tidak dapat dimuat."));
-            loadedImage.src = url;
-        });
-
-        if(String(activeReceipt?.id) === String(receipt.id)){
-            previewImage.crossOrigin = "anonymous";
-            previewImage.onload = ()=>{ previewImage.hidden = false; };
-            previewImage.onerror = ()=>{
-                previewImage.hidden = true;
-                console.error("Gagal menampilkan tanda tangan penandatangan.");
-            };
-            previewImage.src = url;
-        }
-        return {image,url,warning:""};
-    }catch(error){
-        console.error("Gagal memuat tanda tangan penandatangan:",error);
-        return {image:null,url:"",warning:"Tanda tangan digital tidak dapat dimuat."};
-    }
-}
-
 function renderReceipt(receipt){
     activeReceipt = receipt;
     document.getElementById("previewNumber").textContent = formatReceiptNumber(receipt);
@@ -354,12 +295,6 @@ function renderReceipt(receipt){
     document.getElementById("previewSubtotal").textContent = rupiah(subtotal);
     document.getElementById("previewPaid").textContent = rupiah(receipt.amount);
     document.getElementById("previewTotal").textContent = rupiah(total);
-    receiptSignaturePromise = loadReceiptSignature(receipt);
-    receiptSignaturePromise.then(signature=>{
-        if(signature.warning && String(activeReceipt?.id) === String(receipt.id)){
-            setStatus(signature.warning);
-        }
-    });
     document.querySelector(".company-contact").innerHTML = `
         <strong>${escapeHtml(receipt.company_name || "CEO PART & SERVICE")}</strong>
         <span>${escapeHtml(receipt.company_address || "ITC Roxy Mas Lt.1 No.123 B, Jakarta Pusat 10150")}</span>
@@ -393,7 +328,7 @@ function renderReceipt(receipt){
     document.getElementById("previewPanel").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-async function downloadReceiptPdf(){
+function downloadReceiptPdf(){
     if(!activeReceipt) return setStatus("Belum ada kwitansi untuk diunduh.");
     if(!window.jspdf?.jsPDF || typeof window.jspdf.jsPDF.API.autoTable !== "function"){
         return setStatus("Library PDF belum termuat. Muat ulang halaman lalu coba lagi.");
@@ -401,11 +336,9 @@ async function downloadReceiptPdf(){
 
     const button = document.getElementById("downloadReceiptPdf");
     const receipt = activeReceipt;
-    const signaturePromise = receiptSignaturePromise;
     const qrCanvas = document.querySelector("#verificationQr canvas");
     button.disabled = true;
     try{
-        const signature = await signaturePromise;
         const {jsPDF} = window.jspdf;
         const pdf = new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
         const pageWidth = 210;
@@ -585,10 +518,6 @@ async function downloadReceiptPdf(){
         pdf.text(`Jakarta, ${formatDate(receipt.receipt_date)}`,signatureCenter,signY + 7,{align:"center"});
         pdf.setFontSize(9);
         pdf.text("Hormat Kami,",signatureCenter,signY + 14,{align:"center"});
-        if(signature?.image){
-            const imageFormat = /\.jpe?g(?:[?#]|$)|data:image\/jpe?g/i.test(signature.url) ? "JPEG" : "PNG";
-            pdf.addImage(signature.image,imageFormat,signatureCenter - 18,signY + 15,36,14);
-        }
         pdf.setTextColor(95,105,109);
         pdf.setDrawColor(90,100,103);
         pdf.line(signatureCenter - 32.5,signY + 31,signatureCenter + 32.5,signY + 31);
@@ -625,9 +554,7 @@ async function downloadReceiptPdf(){
             .replace(/[^a-zA-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,30) || "Pelanggan";
         const safeNumber = formatReceiptNumber(receipt).replace(/[\\/]/g,"-");
         pdf.save(`Kwitansi_${safeNumber}_${safeRecipient}.pdf`);
-        setStatus(signature?.warning
-            ? `PDF diunduh, tetapi ${signature.warning}`
-            : "PDF kwitansi berhasil diunduh.",!signature?.warning);
+        setStatus("PDF kwitansi berhasil diunduh.",true);
     }catch(error){
         console.error("Gagal membuat PDF kwitansi:",error);
         setStatus(`Gagal membuat PDF kwitansi: ${error.message || "Terjadi kesalahan."}`);
@@ -909,18 +836,12 @@ document.addEventListener("DOMContentLoaded",async()=>{
     }
     currentUser = user;
     const {data:profile,error:profileError} = await client.from("profiles")
-        .select("full_name,signature_url").eq("id",user.id).maybeSingle();
+        .select("full_name").eq("id",user.id).maybeSingle();
     if(profileError){
         console.error("Gagal memuat nama penandatangan:",profileError);
         setStatus(`Gagal memuat nama penandatangan: ${profileError.message}`);
     }else{
         document.getElementById("issuerName").value = profile?.full_name || "";
-        try{
-            currentProfileSignatureUrl = getPublicSignatureUrl(profile?.signature_url);
-        }catch(error){
-            console.error("Gagal membaca URL tanda tangan profil:",error);
-            setStatus(`Gagal membaca URL tanda tangan profil: ${error.message}`);
-        }
     }
 
     document.getElementById("receiptDate").value = todayLocal();
