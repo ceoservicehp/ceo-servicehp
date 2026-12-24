@@ -86,7 +86,8 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .signature{width:auto;justify-self:stretch;align-content:center;display:grid;gap:4px;padding:8px 20px;text-align:center;font-size:12px}
 .signature-greeting{font-weight:500}
 .signature>span{font-size:11px;color:#68777c}
-.signature-space{width:85%;height:44px;justify-self:center;border-bottom:1px solid #9fa8aa}
+.signature-space{position:relative;width:85%;height:44px;justify-self:center;border-bottom:1px solid #9fa8aa}
+.signature-image{position:absolute;left:50%;bottom:2px;max-width:70%;height:38px;object-fit:contain;object-position:center bottom;transform:translateX(-50%)}
 .signature b{font-size:16px;color:#1f6f78}
 .signature small{color:#68777c;font-size:11px;font-style:italic}
 [hidden]{display:none!important}
