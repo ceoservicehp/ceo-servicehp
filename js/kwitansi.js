@@ -551,6 +551,16 @@ document.addEventListener("DOMContentLoaded",async()=>{
         input.required = isOther;
         if(isOther) input.focus();
     });
+    window.addEventListener("beforeprint",()=>{
+        document.getElementById("printTimestamp").textContent = new Intl.DateTimeFormat("en-US",{
+            month:"2-digit",
+            day:"2-digit",
+            year:"2-digit",
+            hour:"numeric",
+            minute:"2-digit",
+            hour12:true
+        }).format(new Date());
+    });
     document.getElementById("printReceipt").addEventListener("click",()=>window.print());
     document.getElementById("receiptHistory").addEventListener("click",event=>{
         const button = event.target.closest("[data-receipt-action]");

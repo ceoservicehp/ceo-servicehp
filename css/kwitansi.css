@@ -72,6 +72,7 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .verification-qr canvas{max-width:100%;height:auto}
 .signature{width:250px;justify-self:end;display:grid;gap:3px;text-align:center;font-size:12px}
 .signature-space{height:56px}.signature small{color:#58696f}
+.print-page-header,.print-page-footer{display:none}
 [hidden]{display:none!important}
 @keyframes rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 .intro{animation:rise-in .38s ease both}
@@ -82,3 +83,12 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 @media(max-width:620px){.topbar{padding:12px 16px;flex-wrap:wrap;gap:12px}.topbar nav{gap:12px}.page{padding:0 14px}.panel{padding:16px}.form-grid{grid-template-columns:1fr}.history-heading{align-items:flex-start}.history-actions{min-width:170px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media print{.receipt,.receipt *{animation:none!important;transition:none!important}}
+@media print{
+  .receipt{display:flex!important;flex-direction:column}
+  .receipt-content{flex:1}
+  .print-page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:9px}
+  .print-page-footer{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:8px;margin-top:auto;padding-top:8px;font-size:8px}
+  .print-page-footer>span:first-child{text-align:left}
+  .print-thanks{text-align:center}
+  .print-page-footer>span:last-child{text-align:right}
+}
