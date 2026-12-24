@@ -270,7 +270,7 @@ function formatDate(value){
 
 function renderReceipt(receipt){
     activeReceipt = receipt;
-    document.getElementById("previewNumber").textContent = formatReceiptNumber(receipt);
+    document.getElementById("previewNumber").textContent = `Nomor ${formatReceiptNumber(receipt)}`;
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
     document.getElementById("previewBank").innerHTML =
@@ -409,27 +409,40 @@ function downloadReceiptPdf(){
         pdf.line(pageWidth / 2 - 14,48,pageWidth / 2 + 14,48);
         pdf.setFontSize(11);
         pdf.setTextColor(35,47,51);
-        pdf.text(formatReceiptNumber(receipt),pageWidth / 2,56,{align:"center"});
+        pdf.text(`Nomor ${formatReceiptNumber(receipt)}`,pageWidth / 2,56,{align:"center"});
 
         let y = 66;
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(9);
+        const labelX = margin;
+        const labelColumnWidth = Math.max(
+            pdf.getTextWidth("Sudah diterima dari"),
+            pdf.getTextWidth("Terbilang"),
+            pdf.getTextWidth("Untuk pembayaran")
+        );
+        const spaceWidth = pdf.getTextWidth(" ");
+        const colonX = labelX + labelColumnWidth + spaceWidth;
+        const valueX = colonX + pdf.getTextWidth(":") + spaceWidth;
         const addLabeledText = (label,value)=>{
             pdf.setFont("helvetica","bold");
             pdf.setFontSize(9);
             pdf.setTextColor(55,67,71);
-            pdf.text(label,margin + 47,y,{align:"right"});
+            pdf.text(label,labelX,y);
+            pdf.text(":",colonX,y);
             pdf.setFont("helvetica","normal");
             pdf.setTextColor(35,47,51);
-            const lines = pdf.splitTextToSize(String(value || "-"),contentWidth - 51);
-            pdf.text(lines,margin + 51,y);
+            const lines = pdf.splitTextToSize(String(value || "-"),margin + contentWidth - valueX);
+            pdf.text(lines,valueX,y);
             y += Math.max(5,lines.length * 4.2) + 2;
         };
-        addLabeledText("Sudah diterima dari:",receipt.recipient_name);
-        addLabeledText("Terbilang:",receipt.amount_words);
+        addLabeledText("Sudah diterima dari",receipt.recipient_name);
+        addLabeledText("Terbilang",receipt.amount_words);
 
         pdf.setFont("helvetica","bold");
         pdf.setFontSize(9);
         pdf.setTextColor(35,47,51);
-        pdf.text("Untuk pembayaran:",margin + 47,y + 1,{align:"right"});
+        pdf.text("Untuk pembayaran",labelX,y + 1);
+        pdf.text(":",colonX,y + 1);
         const rows = snapshots.length ? snapshots.map((snapshot,index)=>{
             const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ")
                 || `Unit service #${snapshot.id}`;

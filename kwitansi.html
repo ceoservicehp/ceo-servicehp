@@ -7,14 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-colon-align">
+  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-receipt-finalize">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/role_guard.js"></script>
-  <script defer src="js/kwitansi.js?v=20261224-colon-align"></script>
+  <script defer src="js/kwitansi.js?v=20261224-receipt-finalize"></script>
 </head>
 <body>
   <header class="topbar">
@@ -127,10 +127,10 @@
       </div>
       <div class="receipt-content">
         <div class="receipt-intro">
-          <div><span>Sudah diterima dari:</span><strong id="previewRecipient"></strong></div>
-          <div><span>Terbilang:</span><strong id="previewWords"></strong></div>
+          <div><span class="receipt-label">Sudah diterima dari</span><span class="receipt-colon">:</span><strong id="previewRecipient"></strong></div>
+          <div><span class="receipt-label">Terbilang</span><span class="receipt-colon">:</span><strong id="previewWords"></strong></div>
+          <h4 class="payment-title"><span class="receipt-label">Untuk pembayaran</span><span class="receipt-colon">:</span></h4>
         </div>
-        <h4 class="payment-title">Untuk pembayaran:</h4>
         <div class="table-wrap receipt-table-wrap">
           <table class="receipt-items">
             <thead><tr><th>No.</th><th>Unit / Model</th><th>Rincian service</th><th>Jumlah</th></tr></thead>
