@@ -485,7 +485,8 @@ function downloadReceiptPdf(){
         addTotal("Jumlah dibayar",rupiah(activeReceipt.amount));
         pdf.setDrawColor(55,67,71);
         pdf.setLineWidth(0.2);
-        pdf.line(totalsX,totalY - 1,totalsRight,totalY - 1);
+        pdf.line(totalsX,totalY + 1,totalsRight,totalY + 1);
+        totalY += 6;
         addTotal("Total pembayaran",rupiah(total),true);
 
         const signY = Math.max(summaryY + summaryHeight, totalY) + 9;
