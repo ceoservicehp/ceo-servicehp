@@ -270,7 +270,7 @@ function formatDate(value){
 
 function renderReceipt(receipt){
     activeReceipt = receipt;
-    document.getElementById("previewNumber").textContent = `Nomor ${formatReceiptNumber(receipt)}`;
+    document.getElementById("previewNumber").textContent = `Nomor : ${formatReceiptNumber(receipt)}`;
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
     document.getElementById("previewBank").innerHTML =
@@ -409,7 +409,7 @@ function downloadReceiptPdf(){
         pdf.line(pageWidth / 2 - 14,48,pageWidth / 2 + 14,48);
         pdf.setFontSize(11);
         pdf.setTextColor(35,47,51);
-        pdf.text(`Nomor ${formatReceiptNumber(receipt)}`,pageWidth / 2,56,{align:"center"});
+        pdf.text(`Nomor : ${formatReceiptNumber(receipt)}`,pageWidth / 2,56,{align:"center"});
 
         let y = 66;
         pdf.setFont("helvetica","bold");
