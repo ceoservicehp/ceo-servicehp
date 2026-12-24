@@ -7,12 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-admin-v4">
+  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-download-pdf">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/role_guard.js"></script>
-  <script defer src="js/kwitansi.js?v=20261224-admin-v4"></script>
+  <script defer src="js/kwitansi.js?v=20261224-download-pdf"></script>
 </head>
 <body>
   <header class="topbar">
@@ -97,20 +99,16 @@
           </label>
         </div>
         <div class="actions">
-          <button id="createReceipt" type="button" class="primary" disabled>Simpan & Siapkan Cetak</button>
+          <button id="createReceipt" type="button" class="primary" disabled>Simpan Kwitansi</button>
           <button id="cancelReceiptEdit" type="button" class="secondary" hidden>Batal Edit</button>
-          <button id="printReceipt" type="button" class="secondary" hidden>Cetak / Simpan PDF</button>
+          <button id="downloadReceiptPdf" type="button" class="secondary" hidden>Unduh PDF</button>
         </div>
         <p id="receiptStatus" class="status" role="status" aria-live="polite"></p>
-        <p class="hint print-settings-hint">Agar header dan footer tidak tercetak ganda, buka More settings pada dialog cetak lalu nonaktifkan Headers and footers.</p>
+        <p class="hint">PDF akan diunduh langsung tanpa membuka dialog cetak.</p>
       </div>
     </section>
 
     <section id="previewPanel" class="receipt" hidden aria-label="Pratinjau kwitansi">
-      <div class="print-page-header" aria-hidden="true">
-        <span>Kwitansi Service — CEO Part &amp; Service</span>
-        <time id="printTimestamp"></time>
-      </div>
       <div class="receipt-letterhead">
         <div class="receipt-brand">
           <strong>CEO PART &amp; SERVICE</strong>
@@ -159,11 +157,6 @@
             <small>Engineering Officer</small>
           </div>
         </div>
-      </div>
-      <div class="print-page-footer" aria-hidden="true">
-        <span>ceo-servicehp.vercel.app</span>
-        <span class="print-thanks">Terima kasih telah mempercayakan layanan Anda kepada CEO PART &amp; SERVICE</span>
-        <span>Halaman 1 dari 1</span>
       </div>
     </section>
 

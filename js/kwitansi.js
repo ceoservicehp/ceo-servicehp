@@ -231,7 +231,7 @@ function setReceiptEditMode(receipt,unitsEditable){
 function clearReceiptEditMode(){
     editingReceiptId = null;
     editingReceiptUnitsLocked = false;
-    document.getElementById("createReceipt").textContent = "Simpan & Siapkan Cetak";
+    document.getElementById("createReceipt").textContent = "Simpan Kwitansi";
     document.getElementById("cancelReceiptEdit").hidden = true;
     document.getElementById("customerSelect").disabled = false;
     document.querySelectorAll(".order-check").forEach(input => { input.disabled = false; });
@@ -305,31 +305,249 @@ function renderReceipt(receipt){
         <span>Telp. ${escapeHtml(receipt.company_phone || "0813-889-2098")}</span>
         <span>Email: ${escapeHtml(receipt.company_email || "ceoservicehp@gmail.com")}</span>`;
     const qrContainer = document.getElementById("verificationQr");
-    const printButton = document.getElementById("printReceipt");
+    const downloadButton = document.getElementById("downloadReceiptPdf");
     qrContainer.replaceChildren();
     if(receipt.verification_token && window.QRCode){
-        printButton.disabled = true;
+        downloadButton.disabled = true;
         const canvas = document.createElement("canvas");
         const verifyUrl = `${window.location.origin}/kwitansi-verifikasi.html?token=${encodeURIComponent(receipt.verification_token)}`;
         window.QRCode.toCanvas(canvas,verifyUrl,{width:120,margin:1},error=>{
             if(error){
                 console.error("Gagal membuat QR verifikasi kwitansi:",error);
                 qrContainer.textContent = "QR gagal dibuat";
-                printButton.disabled = false;
-                setStatus("QR verifikasi gagal dibuat. Kwitansi tetap dapat dicetak, tetapi perlu diperiksa ulang.",false);
+                downloadButton.disabled = false;
+                setStatus("QR verifikasi gagal dibuat. Kwitansi tetap dapat diunduh, tetapi perlu diperiksa ulang.",false);
                 return;
             }
             qrContainer.appendChild(canvas);
-            printButton.disabled = false;
+            downloadButton.disabled = false;
         });
     }else{
         qrContainer.textContent = "QR verifikasi tidak tersedia";
-        printButton.disabled = false;
-        setStatus("QR verifikasi tidak tersedia. Periksa koneksi sebelum mencetak.",false);
+        downloadButton.disabled = false;
+        setStatus("QR verifikasi tidak tersedia. Periksa koneksi sebelum mengunduh.",false);
     }
     document.getElementById("previewPanel").hidden = false;
-    document.getElementById("printReceipt").hidden = false;
+    document.getElementById("downloadReceiptPdf").hidden = false;
     document.getElementById("previewPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function downloadReceiptPdf(){
+    if(!activeReceipt) return setStatus("Belum ada kwitansi untuk diunduh.");
+    if(!window.jspdf?.jsPDF || typeof window.jspdf.jsPDF.API.autoTable !== "function"){
+        return setStatus("Library PDF belum termuat. Muat ulang halaman lalu coba lagi.");
+    }
+
+    const button = document.getElementById("downloadReceiptPdf");
+    button.disabled = true;
+    try{
+        const {jsPDF} = window.jspdf;
+        const pdf = new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+        const pageWidth = 210;
+        const margin = 14;
+        const contentWidth = pageWidth - margin * 2;
+        const footerY = 280;
+        const snapshots = Array.isArray(activeReceipt.order_snapshots) ? activeReceipt.order_snapshots : [];
+        const hasBreakdown = snapshots.length > 0 && snapshots.every(snapshot =>
+            Number.isFinite(Number(snapshot.subtotal)) && Number.isFinite(Number(snapshot.ppn))
+        );
+        const subtotal = snapshots.reduce((sum,snapshot) =>
+            sum + Number(hasBreakdown ? snapshot.subtotal : snapshot.total_invoice || 0),0);
+        const ppn = hasBreakdown
+            ? snapshots.reduce((sum,snapshot) => sum + Number(snapshot.ppn || 0),0)
+            : 0;
+        const total = subtotal + ppn;
+        const now = new Date();
+
+        pdf.setProperties({
+            title:`Kwitansi ${formatReceiptNumber(activeReceipt)}`,
+            subject:"Kwitansi Service — CEO PART & SERVICE",
+            author:"CEO PART & SERVICE",
+            creator:"ceo-servicehp.vercel.app"
+        });
+
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(8);
+        pdf.setTextColor(75,85,90);
+        pdf.text("Kwitansi Service — CEO Part & Service",margin,10);
+        pdf.text(new Intl.DateTimeFormat("en-US",{
+            month:"2-digit",day:"2-digit",year:"2-digit",hour:"numeric",minute:"2-digit",hour12:true
+        }).format(now),pageWidth - margin,10,{align:"right"});
+
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(18);
+        pdf.setTextColor(31,111,120);
+        pdf.text("CEO PART & SERVICE",margin,23);
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(8);
+        pdf.text("Cellular Engineering Officer",margin,28);
+
+        const contactX = pageWidth - margin;
+        const addressLines = pdf.splitTextToSize(
+            activeReceipt.company_address || "ITC Roxy Mas Lt.1 No.123 B, Jakarta Pusat 10150",
+            88
+        );
+        const contactLines = [
+            ...addressLines,
+            `Telp. ${activeReceipt.company_phone || "0813-889-2098"}`,
+            `Email: ${activeReceipt.company_email || "ceoservicehp@gmail.com"}`
+        ];
+        pdf.setFontSize(7.5);
+        pdf.setTextColor(70,82,87);
+        pdf.text(contactLines,contactX,21,{align:"right",lineHeightFactor:1.35});
+        pdf.setDrawColor(31,111,120);
+        pdf.setLineWidth(0.55);
+        pdf.line(margin,40,pageWidth - margin,40);
+
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(18);
+        pdf.setTextColor(31,111,120);
+        pdf.text("KWITANSI",pageWidth / 2,51,{align:"center"});
+        pdf.setFontSize(11);
+        pdf.setTextColor(35,47,51);
+        pdf.text(formatReceiptNumber(activeReceipt),pageWidth / 2,58,{align:"center"});
+
+        let y = 70;
+        const addLabeledText = (label,value)=>{
+            pdf.setFont("helvetica","bold");
+            pdf.setFontSize(9);
+            pdf.setTextColor(55,67,71);
+            pdf.text(label,margin,y);
+            pdf.setFont("helvetica","normal");
+            pdf.setTextColor(35,47,51);
+            const lines = pdf.splitTextToSize(String(value || "-"),contentWidth - 37);
+            pdf.text(lines,margin + 37,y);
+            y += Math.max(5,lines.length * 4.2) + 2;
+        };
+        addLabeledText("Sudah terima dari",activeReceipt.recipient_name);
+        addLabeledText("Terbilang",activeReceipt.amount_words);
+
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(10);
+        pdf.setTextColor(35,47,51);
+        pdf.text("Untuk pembayaran",margin,y + 1);
+        const rows = snapshots.length ? snapshots.map((snapshot,index)=>{
+            const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ")
+                || `Unit service #${snapshot.id}`;
+            const parts = getOrderParts(snapshot);
+            const detail = parts.length ? parts.join(", ") : String(snapshot.problem || "-");
+            return [String(index + 1),unit,detail,rupiah(snapshot.total_invoice || 0)];
+        }) : [["-","Detail unit tidak tersedia.","-","-"]];
+        pdf.autoTable({
+            startY:y + 4,
+            margin:{left:margin,right:margin,bottom:22},
+            head:[["No.","Unit / Model","Rincian service","Jumlah"]],
+            body:rows,
+            theme:"grid",
+            styles:{
+                font:"helvetica",fontSize:7.5,cellPadding:2.2,overflow:"linebreak",
+                textColor:[40,50,54],lineColor:[220,229,232],lineWidth:0.15,valign:"top"
+            },
+            headStyles:{fillColor:[239,247,248],textColor:[49,91,97],fontStyle:"bold"},
+            columnStyles:{
+                0:{cellWidth:9,halign:"center"},
+                1:{cellWidth:40},
+                2:{cellWidth:90},
+                3:{cellWidth:43,halign:"right"}
+            }
+        });
+
+        let summaryY = pdf.lastAutoTable.finalY + 6;
+        const totalRows = ppn > 0 ? 4 : 3;
+        const summaryHeight = Math.max(20,(totalRows - 1) * 5.2 + 6.5);
+        if(summaryY + summaryHeight + 54 > footerY - 4){
+            pdf.addPage();
+            summaryY = 18;
+        }
+
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(7.5);
+        pdf.setTextColor(70,82,87);
+        const bankLines = pdf.splitTextToSize(
+            `${activeReceipt.bank_name || "-"}\nNomor Rekening ${activeReceipt.bank_account || "-"}\na.n ${activeReceipt.bank_holder || "-"}`,
+            82
+        );
+        pdf.text(bankLines,margin,summaryY + 4,{lineHeightFactor:1.4});
+
+        const totalsX = pageWidth - margin - 88;
+        const totalsRight = pageWidth - margin;
+        let totalY = summaryY + 4;
+        const addTotal = (label,value,emphasized=false)=>{
+            pdf.setFont("helvetica",emphasized ? "bold" : "normal");
+            pdf.setFontSize(emphasized ? 9 : 8);
+            pdf.setTextColor(emphasized ? 31 : 55,emphasized ? 111 : 67,emphasized ? 120 : 71);
+            pdf.text(label,totalsX,totalY);
+            pdf.text(value,totalsRight,totalY,{align:"right"});
+            totalY += emphasized ? 6.5 : 5.2;
+        };
+        addTotal("Subtotal",rupiah(subtotal));
+        if(ppn > 0) addTotal("PPN 11%",rupiah(ppn));
+        addTotal("Jumlah dibayar",rupiah(activeReceipt.amount));
+        pdf.setDrawColor(55,67,71);
+        pdf.setLineWidth(0.2);
+        pdf.line(totalsX,totalY - 1,totalsRight,totalY - 1);
+        addTotal("Total pembayaran",rupiah(total),true);
+
+        const signY = Math.max(summaryY + summaryHeight, totalY) + 9;
+        const qrCanvas = document.querySelector("#verificationQr canvas");
+        if(qrCanvas){
+            pdf.addImage(qrCanvas.toDataURL("image/png"),"PNG",margin + 10,signY,28,28);
+            pdf.setFont("helvetica","normal");
+            pdf.setFontSize(7);
+            pdf.setTextColor(49,91,97);
+            pdf.text("Scan untuk verifikasi keaslian",margin + 24,signY + 32,{align:"center"});
+        }else{
+            pdf.setFont("helvetica","normal");
+            pdf.setFontSize(7);
+            pdf.setTextColor(110,110,110);
+            pdf.text("QR verifikasi tidak tersedia",margin + 24,signY + 8,{align:"center"});
+        }
+
+        const signatureX = pageWidth - margin - 65;
+        const signatureCenter = signatureX + 32.5;
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(8);
+        pdf.setTextColor(40,50,54);
+        pdf.text(`Jakarta, ${formatDate(activeReceipt.receipt_date)}`,signatureCenter,signY,{align:"center"});
+        pdf.setFont("helvetica","bold");
+        pdf.text("CEO Part & Service",signatureCenter,signY + 6,{align:"center"});
+        pdf.setDrawColor(90,100,103);
+        pdf.line(signatureX,signY + 34,signatureX + 65,signY + 34);
+        pdf.text(activeReceipt.issuer_name || "CEO Part & Service",signatureCenter,signY + 39,{align:"center"});
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(7);
+        pdf.text("Engineering Officer",signatureCenter,signY + 44,{align:"center"});
+
+        const pageCount = pdf.internal.getNumberOfPages();
+        for(let page = 1;page <= pageCount;page++){
+            pdf.setPage(page);
+            pdf.setDrawColor(220,229,232);
+            pdf.setLineWidth(0.2);
+            pdf.line(margin,footerY,pageWidth - margin,footerY);
+            pdf.setFont("helvetica","italic");
+            pdf.setFontSize(7);
+            pdf.setTextColor(95,105,109);
+            pdf.text(
+                "Terima kasih telah mempercayakan layanan Anda kepada CEO PART & SERVICE",
+                pageWidth / 2,footerY + 4,{align:"center"}
+            );
+            pdf.setFont("helvetica","normal");
+            pdf.setFontSize(7);
+            pdf.text("ceo-servicehp.vercel.app",margin,footerY + 9);
+            pdf.text(`Halaman ${page} dari ${pageCount}`,pageWidth - margin,footerY + 9,{align:"right"});
+        }
+
+        const safeRecipient = String(activeReceipt.recipient_name || "Pelanggan")
+            .replace(/[^a-zA-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,30) || "Pelanggan";
+        const safeNumber = formatReceiptNumber(activeReceipt).replace(/[\\/]/g,"-");
+        pdf.save(`Kwitansi_${safeNumber}_${safeRecipient}.pdf`);
+        setStatus("PDF kwitansi berhasil diunduh.",true);
+    }catch(error){
+        console.error("Gagal membuat PDF kwitansi:",error);
+        setStatus(`Gagal membuat PDF kwitansi: ${error.message || "Terjadi kesalahan."}`);
+    }finally{
+        button.disabled = false;
+    }
 }
 
 async function createReceipt(){
@@ -396,7 +614,7 @@ async function createReceipt(){
     if(isEditing){
         editingReceiptId = null;
         editingReceiptUnitsLocked = false;
-        button.textContent = "Simpan & Siapkan Cetak";
+        button.textContent = "Simpan Kwitansi";
         button.disabled = selectedOrders().length === 0;
         document.getElementById("cancelReceiptEdit").hidden = true;
         document.getElementById("customerSelect").disabled = false;
@@ -505,7 +723,7 @@ async function deleteReceipt(id){
     if(String(activeReceipt?.id) === String(id)){
         activeReceipt = null;
         document.getElementById("previewPanel").hidden = true;
-        document.getElementById("printReceipt").hidden = true;
+        document.getElementById("downloadReceiptPdf").hidden = true;
     }
     if(String(editingReceiptId) === String(id)) clearReceiptEditMode();
     setStatus("Kwitansi berhasil dihapus.",true);
@@ -551,17 +769,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
         input.required = isOther;
         if(isOther) input.focus();
     });
-    window.addEventListener("beforeprint",()=>{
-        document.getElementById("printTimestamp").textContent = new Intl.DateTimeFormat("en-US",{
-            month:"2-digit",
-            day:"2-digit",
-            year:"2-digit",
-            hour:"numeric",
-            minute:"2-digit",
-            hour12:true
-        }).format(new Date());
-    });
-    document.getElementById("printReceipt").addEventListener("click",()=>window.print());
+    document.getElementById("downloadReceiptPdf").addEventListener("click",downloadReceiptPdf);
     document.getElementById("receiptHistory").addEventListener("click",event=>{
         const button = event.target.closest("[data-receipt-action]");
         if(!button) return;
