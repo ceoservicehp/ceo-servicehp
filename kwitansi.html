@@ -7,11 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/kwitansi.css">
+  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-layout-v2">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/role_guard.js"></script>
-  <script defer src="js/kwitansi.js?v=20261224-receipt-v1"></script>
+  <script defer src="js/kwitansi.js?v=20261224-layout-v2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -56,10 +57,8 @@
         <label class="field">Nama penandatangan
           <input id="issuerName" type="text" autocomplete="off">
         </label>
-        <label class="field">Untuk pembayaran
-          <textarea id="serviceDescription" rows="3" placeholder="Otomatis dari unit yang dipilih"></textarea>
-        </label>
-        <label class="field">Jumlah diterima (Rp)
+        <p class="hint receipt-detail-hint">Daftar pembayaran dan rincian subtotal akan mengikuti unit yang dipilih.</p>
+        <label class="field">Jumlah dibayar (Rp)
           <input id="receiptAmount" type="number" min="1" step="1" inputmode="numeric">
         </label>
         <div class="amount-words"><span>Terbilang</span><strong id="amountWords">-</strong></div>
@@ -86,23 +85,55 @@
     </section>
 
     <section id="previewPanel" class="receipt" hidden aria-label="Pratinjau kwitansi">
-      <div class="receipt-header">
-        <div><h2>CEO PART & SERVICE</h2><p>Cellular Engineering Officer</p><small>ITC Roxy Mas Lt.1 No.123 B<br>Jl. KH. Hasyim Ashari No.125, Jakarta Pusat 10150</small></div>
-        <div class="receipt-number"><strong>KWITANSI</strong><span id="previewNumber"></span></div>
-      </div>
-      <div class="receipt-body">
-        <div class="receipt-line"><span>Sudah terima dari</span><b id="previewRecipient"></b></div>
-        <div class="receipt-line"><span>Terbilang</span><b id="previewWords"></b></div>
-        <div class="receipt-line"><span>Untuk pembayaran</span><b id="previewDescription"></b></div>
-        <div class="receipt-line"><span>Rekening Bank</span><b id="previewBank"></b></div>
-        <div class="signature">
-          <span id="previewDate"></span>
-          <strong>CEO Part & Service,</strong>
-          <div class="signature-space"></div>
-          <b id="previewIssuer"></b>
-          <small>Engineering Officer</small>
+      <div class="receipt-letterhead">
+        <div class="receipt-brand">
+          <img src="images/logo.png" alt="Logo CEO Part & Service">
+          <div><h2>CEO PART & SERVICE</h2><p>Cellular Engineering Officer</p></div>
         </div>
-        <div class="amount-box"><strong>JUMLAH</strong><b id="previewAmount"></b></div>
+        <address class="company-contact">
+          <strong>CEO PART & SERVICE</strong>
+          <span>ITC Roxy Mas Lt.1 No.123 B</span>
+          <span>Jl. KH. Hasyim Ashari No.125, RW.8, Cideng, Kecamatan Gambir, Jakarta Pusat 10150</span>
+          <span>Telp. 0813-889-2098</span>
+          <span>Email: ceoservicehp@gmail.com</span>
+        </address>
+      </div>
+      <div class="receipt-title">
+        <h3>KWITANSI</h3>
+        <span id="previewNumber"></span>
+      </div>
+      <div class="receipt-content">
+        <div class="receipt-intro">
+          <div><span>Sudah terima dari</span><strong id="previewRecipient"></strong></div>
+          <div><span>Terbilang</span><strong id="previewWords"></strong></div>
+        </div>
+        <h4 class="payment-title">Untuk pembayaran</h4>
+        <div class="table-wrap receipt-table-wrap">
+          <table class="receipt-items">
+            <thead><tr><th>No.</th><th>Unit / Model</th><th>Rincian service</th><th>Jumlah</th></tr></thead>
+            <tbody id="previewItems"></tbody>
+          </table>
+        </div>
+        <div id="previewBank" class="receipt-bank"></div>
+        <div class="receipt-totals">
+          <div><span>Subtotal</span><strong id="previewSubtotal"></strong></div>
+          <div id="previewPpnRow" hidden><span>PPN 11%</span><strong id="previewPpn"></strong></div>
+          <div><span>Jumlah dibayar</span><strong id="previewPaid"></strong></div>
+          <div class="receipt-grand-total"><span>Total pembayaran</span><strong id="previewTotal"></strong></div>
+        </div>
+        <div class="receipt-footer">
+          <div class="verification">
+            <div id="verificationQr" class="verification-qr"></div>
+            <strong>Scan untuk verifikasi keaslian</strong>
+          </div>
+          <div class="signature">
+            <span id="previewDate"></span>
+            <strong>CEO Part &amp; Service</strong>
+            <div class="signature-space"></div>
+            <b id="previewIssuer"></b>
+            <small>Engineering Officer</small>
+          </div>
+        </div>
       </div>
     </section>
 

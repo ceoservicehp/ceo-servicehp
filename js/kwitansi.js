@@ -15,7 +15,7 @@ function escapeHtml(value){
     })[char]);
 }
 
-function invoiceTotal(order){
+function orderFinancials(order){
     const subtotal = Number(order.total_sparepart || 0)
         + Number(order.transport || 0)
         + Number(order.jasa || 0);
@@ -27,7 +27,11 @@ function invoiceTotal(order){
         || Number(order.amount_paid || 0) === subtotal + Math.round(subtotal * 0.11)
         ? Math.round(subtotal * 0.11)
         : 0;
-    return subtotal + ppn;
+    return {subtotal,ppn,total:subtotal + ppn};
+}
+
+function invoiceTotal(order){
+    return orderFinancials(order).total;
 }
 
 function getOrderParts(order){
@@ -149,17 +153,9 @@ function syncReceiptForm(){
     const orders = selectedOrders();
     const customerName = orders[0]?.nama || "";
     const recipient = document.getElementById("recipientName");
-    const description = document.getElementById("serviceDescription");
     const amount = document.getElementById("receiptAmount");
-    const currentDescription = orders.map(order => {
-        const device = [order.kategori_perangkat, order.tipe_model].filter(Boolean).join(" ");
-        const parts = getOrderParts(order);
-        const detail = parts.length ? parts.join(", ") : String(order.problem || "").trim();
-        return [device || `Unit service #${order.id}`, detail].filter(Boolean).join(" — ");
-    }).join("\n");
 
     recipient.value = customerName;
-    description.value = currentDescription;
     amount.value = orders.length ? String(orders.reduce((sum, order) => sum + invoiceTotal(order), 0)) : "";
     updateAmountWords();
     document.getElementById("createReceipt").disabled = orders.length === 0;
@@ -188,12 +184,64 @@ function renderReceipt(receipt){
     document.getElementById("previewNumber").textContent = formatReceiptNumber(receipt);
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
-    document.getElementById("previewDescription").textContent = receipt.service_description;
     document.getElementById("previewBank").textContent =
         `${receipt.bank_name}\nNomor Rekening ${receipt.bank_account}\na.n ${receipt.bank_holder}`;
     document.getElementById("previewDate").textContent = `Jakarta, ${formatDate(receipt.receipt_date)}`;
     document.getElementById("previewIssuer").textContent = receipt.issuer_name || "CEO Part & Service";
-    document.getElementById("previewAmount").textContent = `${rupiah(receipt.amount)},-`;
+    const snapshots = Array.isArray(receipt.order_snapshots) ? receipt.order_snapshots : [];
+    const hasBreakdown = snapshots.length > 0 && snapshots.every(snapshot =>
+        Number.isFinite(Number(snapshot.subtotal)) && Number.isFinite(Number(snapshot.ppn))
+    );
+    const subtotal = snapshots.reduce((sum,snapshot) =>
+        sum + Number(hasBreakdown ? snapshot.subtotal : snapshot.total_invoice || 0),0);
+    const ppn = hasBreakdown
+        ? snapshots.reduce((sum,snapshot) => sum + Number(snapshot.ppn || 0),0)
+        : 0;
+    const total = subtotal + ppn;
+    document.getElementById("previewItems").innerHTML = snapshots.length ? snapshots.map((snapshot,index) => {
+        const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ") || `Unit service #${snapshot.id}`;
+        const parts = getOrderParts(snapshot);
+        const detail = parts.length ? parts.join(", ") : String(snapshot.problem || "-");
+        return `<tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(unit)}</td>
+            <td>${escapeHtml(detail)}</td>
+            <td>${rupiah(snapshot.total_invoice || 0)}</td>
+        </tr>`;
+    }).join("") : `<tr><td colspan="4">Detail unit tidak tersedia.</td></tr>`;
+    document.getElementById("previewSubtotal").textContent = rupiah(subtotal);
+    document.getElementById("previewPpn").textContent = rupiah(ppn);
+    document.getElementById("previewPpnRow").hidden = ppn <= 0;
+    document.getElementById("previewPaid").textContent = rupiah(receipt.amount);
+    document.getElementById("previewTotal").textContent = rupiah(total);
+    document.querySelector(".company-contact").innerHTML = `
+        <strong>${escapeHtml(receipt.company_name || "CEO PART & SERVICE")}</strong>
+        <span>${escapeHtml(receipt.company_address || "ITC Roxy Mas Lt.1 No.123 B, Jakarta Pusat 10150")}</span>
+        <span>Telp. ${escapeHtml(receipt.company_phone || "0813-889-2098")}</span>
+        <span>Email: ${escapeHtml(receipt.company_email || "ceoservicehp@gmail.com")}</span>`;
+    const qrContainer = document.getElementById("verificationQr");
+    const printButton = document.getElementById("printReceipt");
+    qrContainer.replaceChildren();
+    if(receipt.verification_token && window.QRCode){
+        printButton.disabled = true;
+        const canvas = document.createElement("canvas");
+        const verifyUrl = `${window.location.origin}/kwitansi-verifikasi.html?token=${encodeURIComponent(receipt.verification_token)}`;
+        window.QRCode.toCanvas(canvas,verifyUrl,{width:120,margin:1},error=>{
+            if(error){
+                console.error("Gagal membuat QR verifikasi kwitansi:",error);
+                qrContainer.textContent = "QR gagal dibuat";
+                printButton.disabled = false;
+                setStatus("QR verifikasi gagal dibuat. Kwitansi tetap dapat dicetak, tetapi perlu diperiksa ulang.",false);
+                return;
+            }
+            qrContainer.appendChild(canvas);
+            printButton.disabled = false;
+        });
+    }else{
+        qrContainer.textContent = "QR verifikasi tidak tersedia";
+        printButton.disabled = false;
+        setStatus("QR verifikasi tidak tersedia. Periksa koneksi sebelum mencetak.",false);
+    }
     document.getElementById("previewPanel").hidden = false;
     document.getElementById("printReceipt").hidden = false;
     document.getElementById("previewPanel").scrollIntoView({behavior:"smooth",block:"start"});
@@ -203,7 +251,6 @@ async function createReceipt(){
     const orders = selectedOrders();
     const recipient = document.getElementById("recipientName").value.trim();
     const issuerName = document.getElementById("issuerName").value.trim();
-    const description = document.getElementById("serviceDescription").value.trim();
     const amount = Number(document.getElementById("receiptAmount").value);
     const bankName = document.getElementById("bankName").value.trim();
     const bankAccount = document.getElementById("bankAccount").value.trim();
@@ -211,25 +258,34 @@ async function createReceipt(){
     const receiptDate = document.getElementById("receiptDate").value;
 
     if(!orders.length) return setStatus("Pilih minimal satu order service.");
-    if(!recipient || !issuerName || !description || !receiptDate) return setStatus("Nama penerima, penandatangan, uraian pembayaran, dan tanggal wajib diisi.");
+    if(!recipient || !issuerName || !receiptDate) return setStatus("Nama penerima, penandatangan, dan tanggal wajib diisi.");
     if(!Number.isSafeInteger(amount) || amount <= 0) return setStatus("Jumlah pembayaran harus berupa angka rupiah lebih dari nol.");
     if(!bankName || !bankAccount || !bankHolder) return setStatus("Lengkapi nama bank, nomor rekening, dan nama pemilik rekening.");
 
     const button = document.getElementById("createReceipt");
     button.disabled = true;
     setStatus("Menyimpan kwitansi...");
-    const snapshots = orders.map(order => ({
-        id:order.id,
-        nama:order.nama,
-        kategori_perangkat:order.kategori_perangkat,
-        tipe_model:order.tipe_model,
-        sparepart:order.sparepart,
-        problem:order.problem,
-        total_invoice:invoiceTotal(order)
-    }));
+    const snapshots = orders.map(order => {
+        const financials = orderFinancials(order);
+        return {
+            id:order.id,
+            nama:order.nama,
+            kategori_perangkat:order.kategori_perangkat,
+            tipe_model:order.tipe_model,
+            sparepart:order.sparepart,
+            problem:order.problem,
+            subtotal:financials.subtotal,
+            ppn:financials.ppn,
+            total_invoice:financials.total
+        };
+    });
     const {data,error} = await client.from("service_receipts").insert({
         recipient_name:recipient,
-        service_description:description,
+        service_description:orders.map(order => {
+            const unit = [order.kategori_perangkat,order.tipe_model].filter(Boolean).join(" ");
+            const details = getOrderParts(order);
+            return [unit || `Unit service #${order.id}`,details.length ? details.join(", ") : order.problem || ""].filter(Boolean).join(" — ");
+        }).join("\n"),
         issuer_name:issuerName,
         amount,
         amount_words:terbilang(amount),
@@ -239,7 +295,7 @@ async function createReceipt(){
         receipt_date:receiptDate,
         order_snapshots:snapshots,
         created_by:currentUser.id
-    }).select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,created_at").single();
+    }).select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at").single();
 
     if(error){
         console.error("Gagal menyimpan kwitansi:",error);
@@ -279,7 +335,7 @@ async function loadHistory(){
 
 async function openSavedReceipt(id){
     const {data,error} = await client.from("service_receipts")
-        .select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,created_at")
+        .select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at")
         .eq("id",id)
         .single();
     if(error){

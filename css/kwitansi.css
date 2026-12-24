@@ -30,17 +30,40 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .history-panel{margin-top:0}
 .history-panel button{padding:7px 10px;background:#e8f4f5;color:#1f6f78;font-size:11px}
 .row-sub{display:block;color:#718087;font-size:10px;font-weight:400;margin-top:3px}
-.receipt{max-width:900px;margin:24px auto;background:#fff;border:1px solid #222;padding:34px 38px;box-shadow:0 8px 26px rgba(27,65,75,.05)}
-.receipt-header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;padding-bottom:16px;border-bottom:3px double #1f6f78}
-.receipt-header h2{font-size:25px;color:#1f6f78;margin:0}.receipt-header p{margin:0 0 8px;color:#00aeb3;font-style:italic}.receipt-header small{color:#58696f}
-.receipt-number{display:grid;gap:5px;text-align:right;color:#1f6f78}.receipt-number strong{font-size:19px;text-decoration:underline}
-.receipt-body{position:relative;min-height:410px;padding:30px 0 80px}
-.receipt-line{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0 0 22px}
-.receipt-line span{font-weight:650}.receipt-line b{font-weight:500;white-space:pre-line}
-.signature{width:250px;margin:24px 0 70px auto;display:grid;gap:3px}
-.signature-space{height:48px}.signature small{color:#58696f}
-.amount-box{position:absolute;bottom:0;left:0;display:grid;grid-template-columns:115px auto;gap:12px;font-size:17px}
-.amount-box strong,.amount-box b{text-decoration:underline}
+.receipt{max-width:900px;margin:24px auto;background:#fff;border:1px solid #222;padding:30px 36px;box-shadow:0 8px 26px rgba(27,65,75,.05);color:#20292c}
+.receipt-letterhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.85fr);gap:24px;align-items:start;padding-bottom:16px;border-bottom:3px double #1f6f78}
+.receipt-brand{display:flex;align-items:center;justify-content:center;gap:14px;min-height:100px;text-align:center}
+.receipt-brand img{width:74px;height:74px;object-fit:contain}
+.receipt-brand h2{font-size:24px;letter-spacing:.02em;color:#1f6f78;margin:0}
+.receipt-brand p{color:#00aeb3;font-size:12px;font-style:italic;margin:3px 0 0}
+.company-contact{display:grid;gap:3px;text-align:right;font-size:10px;font-style:normal;line-height:1.45;color:#45565b}
+.company-contact strong{font-size:11px;color:#1f6f78}
+.receipt-title{text-align:center;padding:15px 0 18px}
+.receipt-title h3{margin:0;color:#1f6f78;font-size:22px;letter-spacing:.15em;text-decoration:underline}
+.receipt-title span{display:block;margin-top:4px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.receipt-content{padding-top:2px}
+.receipt-intro{display:grid;gap:11px;margin-bottom:22px}
+.receipt-intro div{display:grid;grid-template-columns:150px 1fr;gap:12px;font-size:12px}
+.receipt-intro span,.payment-title{font-weight:750}
+.receipt-intro strong{font-weight:600}
+.payment-title{font-size:13px;margin:0 0 8px}
+.receipt-table-wrap{overflow:visible}
+.receipt-items{font-size:11px}
+.receipt-items th{background:#eff7f8;color:#315b61}
+.receipt-items td:first-child,.receipt-items th:first-child{text-align:center;width:34px}
+.receipt-items td:last-child,.receipt-items th:last-child{text-align:right;white-space:nowrap}
+.receipt-items td:nth-child(2){min-width:120px}
+.receipt-bank{white-space:pre-line;text-align:right;font-size:10px;line-height:1.45;color:#55656a;margin:13px 0}
+.receipt-totals{width:min(390px,100%);margin:14px 0 0 auto;font-size:12px}
+.receipt-totals>div{display:flex;justify-content:space-between;gap:20px;padding:5px 0}
+.receipt-totals strong{text-align:right}
+.receipt-grand-total{border-top:1px solid #27383d;border-bottom:3px double #27383d;margin-top:3px;font-size:14px;font-weight:800}
+.receipt-footer{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:end;margin-top:30px;min-height:145px}
+.verification{display:grid;justify-items:center;align-content:center;gap:6px;max-width:180px;text-align:center;font-size:10px;color:#315b61}
+.verification-qr{width:126px;height:126px;display:grid;place-items:center}
+.verification-qr canvas{max-width:100%;height:auto}
+.signature{width:250px;justify-self:end;display:grid;gap:3px;text-align:center;font-size:12px}
+.signature-space{height:56px}.signature small{color:#58696f}
 [hidden]{display:none!important}
-@media(max-width:850px){.workspace{grid-template-columns:1fr}.page{margin:20px auto}.receipt{padding:22px}.receipt-header h2{font-size:19px}.receipt-line{grid-template-columns:140px 1fr}.signature{margin-bottom:70px}}
-@media print{@page{size:A4 portrait;margin:14mm}body{background:#fff}.topbar,.page>.intro,.workspace,.history-panel{display:none!important}.page{max-width:none;padding:0;margin:0}.receipt{display:block!important;max-width:none;margin:0;padding:16px 18px;box-shadow:none;border:1px solid #222;min-height:265mm}.receipt-body{min-height:220mm}.receipt-header{padding-bottom:12px}.receipt-line{margin-bottom:20px}.signature{margin-top:20px;margin-bottom:70px}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.page{margin:20px auto}.receipt{padding:22px}.receipt-letterhead{grid-template-columns:1fr;gap:10px}.receipt-brand{min-height:80px}.receipt-brand img{width:60px;height:60px}.company-contact{text-align:center}.receipt-title h3{font-size:19px}.receipt-footer{grid-template-columns:1fr 1fr;gap:12px}.signature{width:100%}}
+@media print{@page{size:A4 portrait;margin:12mm}body{background:#fff}.topbar,.page>.intro,.workspace,.history-panel{display:none!important}.page{max-width:none;padding:0;margin:0}.receipt{display:block!important;max-width:none;margin:0;padding:12px 14px;box-shadow:none;border:1px solid #222;min-height:270mm}.receipt-letterhead{grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:18px;padding-bottom:12px}.receipt-brand{min-height:82px}.receipt-brand img{width:64px;height:64px}.receipt-brand h2{font-size:21px}.company-contact{font-size:9px;text-align:right}.receipt-title{padding:12px 0 15px}.receipt-content{padding-top:0}.receipt-intro{margin-bottom:17px}.receipt-items{font-size:10px}.receipt-items th,.receipt-items td{padding:7px}.receipt-bank{margin:9px 0}.receipt-totals{margin-top:10px}.receipt-totals>div{padding:4px 0}.receipt-footer{margin-top:20px;min-height:135px}.verification-qr{width:108px;height:108px}.signature-space{height:52px}}
