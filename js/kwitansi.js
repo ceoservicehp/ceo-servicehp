@@ -269,20 +269,14 @@ function renderReceipt(receipt){
     document.getElementById("previewNumber").textContent = formatReceiptNumber(receipt);
     document.getElementById("previewRecipient").textContent = receipt.recipient_name;
     document.getElementById("previewWords").textContent = receipt.amount_words;
-    document.getElementById("previewBank").textContent =
-        `${receipt.bank_name}\nNomor Rekening ${receipt.bank_account}\na.n ${receipt.bank_holder}`;
+    document.getElementById("previewBank").innerHTML =
+        `<strong>Rekening Bank</strong>${escapeHtml(receipt.bank_name)}<br>Nomor Rekening ${escapeHtml(receipt.bank_account)}<br>a.n ${escapeHtml(receipt.bank_holder)}`;
     document.getElementById("previewDate").textContent = `Jakarta, ${formatDate(receipt.receipt_date)}`;
     document.getElementById("previewIssuer").textContent = receipt.issuer_name || "CEO Part & Service";
     const snapshots = Array.isArray(receipt.order_snapshots) ? receipt.order_snapshots : [];
-    const hasBreakdown = snapshots.length > 0 && snapshots.every(snapshot =>
-        Number.isFinite(Number(snapshot.subtotal)) && Number.isFinite(Number(snapshot.ppn))
-    );
     const subtotal = snapshots.reduce((sum,snapshot) =>
-        sum + Number(hasBreakdown ? snapshot.subtotal : snapshot.total_invoice || 0),0);
-    const ppn = hasBreakdown
-        ? snapshots.reduce((sum,snapshot) => sum + Number(snapshot.ppn || 0),0)
-        : 0;
-    const total = subtotal + ppn;
+        sum + Number(snapshot.total_invoice ?? (Number(snapshot.subtotal || 0) + Number(snapshot.ppn || 0))),0);
+    const total = subtotal;
     document.getElementById("previewItems").innerHTML = snapshots.length ? snapshots.map((snapshot,index) => {
         const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ") || `Unit service #${snapshot.id}`;
         const parts = getOrderParts(snapshot);
@@ -295,8 +289,6 @@ function renderReceipt(receipt){
         </tr>`;
     }).join("") : `<tr><td colspan="4">Detail unit tidak tersedia.</td></tr>`;
     document.getElementById("previewSubtotal").textContent = rupiah(subtotal);
-    document.getElementById("previewPpn").textContent = rupiah(ppn);
-    document.getElementById("previewPpnRow").hidden = ppn <= 0;
     document.getElementById("previewPaid").textContent = rupiah(receipt.amount);
     document.getElementById("previewTotal").textContent = rupiah(total);
     document.querySelector(".company-contact").innerHTML = `
@@ -348,15 +340,9 @@ function downloadReceiptPdf(){
         const contentWidth = pageWidth - margin * 2;
         const footerY = 280;
         const snapshots = Array.isArray(activeReceipt.order_snapshots) ? activeReceipt.order_snapshots : [];
-        const hasBreakdown = snapshots.length > 0 && snapshots.every(snapshot =>
-            Number.isFinite(Number(snapshot.subtotal)) && Number.isFinite(Number(snapshot.ppn))
-        );
         const subtotal = snapshots.reduce((sum,snapshot) =>
-            sum + Number(hasBreakdown ? snapshot.subtotal : snapshot.total_invoice || 0),0);
-        const ppn = hasBreakdown
-            ? snapshots.reduce((sum,snapshot) => sum + Number(snapshot.ppn || 0),0)
-            : 0;
-        const total = subtotal + ppn;
+            sum + Number(snapshot.total_invoice ?? (Number(snapshot.subtotal || 0) + Number(snapshot.ppn || 0))),0);
+        const total = subtotal;
         const now = new Date();
 
         pdf.setProperties({
@@ -396,18 +382,21 @@ function downloadReceiptPdf(){
         pdf.setTextColor(70,82,87);
         pdf.text(contactLines,contactX,21,{align:"right",lineHeightFactor:1.35});
         pdf.setDrawColor(31,111,120);
-        pdf.setLineWidth(0.55);
-        pdf.line(margin,40,pageWidth - margin,40);
+        pdf.setLineWidth(0.4);
+        pdf.line(margin,35,pageWidth - margin,35);
 
         pdf.setFont("helvetica","bold");
         pdf.setFontSize(18);
         pdf.setTextColor(31,111,120);
-        pdf.text("KWITANSI",pageWidth / 2,51,{align:"center"});
+        pdf.text("KWITANSI",pageWidth / 2,45,{align:"center"});
+        pdf.setDrawColor(31,111,120);
+        pdf.setLineWidth(0.3);
+        pdf.line(pageWidth / 2 - 14,48,pageWidth / 2 + 14,48);
         pdf.setFontSize(11);
         pdf.setTextColor(35,47,51);
-        pdf.text(formatReceiptNumber(activeReceipt),pageWidth / 2,58,{align:"center"});
+        pdf.text(formatReceiptNumber(activeReceipt),pageWidth / 2,56,{align:"center"});
 
-        let y = 70;
+        let y = 66;
         const addLabeledText = (label,value)=>{
             pdf.setFont("helvetica","bold");
             pdf.setFontSize(9);
@@ -419,13 +408,13 @@ function downloadReceiptPdf(){
             pdf.text(lines,margin + 37,y);
             y += Math.max(5,lines.length * 4.2) + 2;
         };
-        addLabeledText("Sudah terima dari",activeReceipt.recipient_name);
-        addLabeledText("Terbilang",activeReceipt.amount_words);
+        addLabeledText("Sudah diterima dari:",activeReceipt.recipient_name);
+        addLabeledText("Terbilang:",activeReceipt.amount_words);
 
         pdf.setFont("helvetica","bold");
-        pdf.setFontSize(10);
+        pdf.setFontSize(9);
         pdf.setTextColor(35,47,51);
-        pdf.text("Untuk pembayaran",margin,y + 1);
+        pdf.text("Untuk pembayaran:",margin,y + 1);
         const rows = snapshots.length ? snapshots.map((snapshot,index)=>{
             const unit = [snapshot.kategori_perangkat,snapshot.tipe_model].filter(Boolean).join(" · ")
                 || `Unit service #${snapshot.id}`;
@@ -453,13 +442,17 @@ function downloadReceiptPdf(){
         });
 
         let summaryY = pdf.lastAutoTable.finalY + 6;
-        const totalRows = ppn > 0 ? 4 : 3;
+        const totalRows = 3;
         const summaryHeight = Math.max(20,(totalRows - 1) * 5.2 + 6.5);
         if(summaryY + summaryHeight + 54 > footerY - 4){
             pdf.addPage();
             summaryY = 18;
         }
 
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(31,111,120);
+        pdf.text("Rekening Bank",margin,summaryY + 3);
         pdf.setFont("helvetica","normal");
         pdf.setFontSize(7.5);
         pdf.setTextColor(70,82,87);
@@ -467,7 +460,7 @@ function downloadReceiptPdf(){
             `${activeReceipt.bank_name || "-"}\nNomor Rekening ${activeReceipt.bank_account || "-"}\na.n ${activeReceipt.bank_holder || "-"}`,
             82
         );
-        pdf.text(bankLines,margin,summaryY + 4,{lineHeightFactor:1.4});
+        pdf.text(bankLines,margin,summaryY + 8,{lineHeightFactor:1.4});
 
         const totalsX = pageWidth - margin - 88;
         const totalsRight = pageWidth - margin;
@@ -481,7 +474,6 @@ function downloadReceiptPdf(){
             totalY += emphasized ? 6.5 : 5.2;
         };
         addTotal("Subtotal",rupiah(subtotal));
-        if(ppn > 0) addTotal("PPN 11%",rupiah(ppn));
         addTotal("Jumlah dibayar",rupiah(activeReceipt.amount));
         pdf.setDrawColor(55,67,71);
         pdf.setLineWidth(0.2);
@@ -524,10 +516,11 @@ function downloadReceiptPdf(){
             pdf.setPage(page);
             pdf.setDrawColor(220,229,232);
             pdf.setLineWidth(0.2);
-            pdf.line(margin,footerY,pageWidth - margin,footerY);
-            pdf.setFont("helvetica","italic");
-            pdf.setFontSize(7);
-            pdf.setTextColor(95,105,109);
+            const footerRuleMargin = 45;
+            pdf.line(footerRuleMargin,footerY,pageWidth - footerRuleMargin,footerY);
+            pdf.setFont("helvetica","bold");
+            pdf.setFontSize(8);
+            pdf.setTextColor(65,75,79);
             pdf.text(
                 "Terima kasih telah mempercayakan layanan Anda kepada CEO PART & SERVICE",
                 pageWidth / 2,footerY + 4,{align:"center"}
