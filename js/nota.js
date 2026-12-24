@@ -7,6 +7,17 @@ function rupiah(n){
   return "Rp " + Number(n||0).toLocaleString("id-ID");
 }
 
+function shouldIncludePpn(data, subtotalBeforePpn){
+  const explicitValue = data?.include_ppn;
+  if(explicitValue === true || explicitValue === "true" || explicitValue === 1 || explicitValue === "1"){
+    return true;
+  }
+
+  const dibayar = Number(data?.amount_paid || 0);
+  const ppn = Math.round(subtotalBeforePpn * 0.11);
+  return dibayar > 0 && dibayar === subtotalBeforePpn + ppn;
+}
+
 function getId(){
   return new URLSearchParams(window.location.search).get("id");
 }
@@ -217,12 +228,13 @@ if(data.sparepart){
   subtotal +
   (data.transport || 0) +
   (data.jasa || 0);
-const ppn = data.include_ppn === true
+const includePpn = shouldIncludePpn(data, subtotalBeforePpn);
+const ppn = includePpn
   ? Math.round(subtotalBeforePpn * 0.11)
   : 0;
 const grand = subtotalBeforePpn + ppn;
 const ppnRow = document.getElementById("row-ppn");
-if(data.include_ppn === true){
+if(includePpn){
   document.getElementById("ppn-total").textContent = rupiah(ppn);
   if(ppnRow) ppnRow.style.display = "flex";
 }

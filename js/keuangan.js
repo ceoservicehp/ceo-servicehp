@@ -444,7 +444,13 @@ function getServiceInvoiceAmounts(row){
     const subtotal = Number(row?.total_sparepart || 0)
         + Number(row?.transport || 0)
         + Number(row?.jasa || 0);
-    const ppn = row?.include_ppn === true ? Math.round(subtotal * 0.11) : 0;
+    const explicitValue = row?.include_ppn;
+    let includePpn = explicitValue === true || explicitValue === "true" || explicitValue === 1 || explicitValue === "1";
+    if(!includePpn){
+        const dibayar = Number(row?.amount_paid || 0);
+        includePpn = dibayar > 0 && dibayar === subtotal + Math.round(subtotal * 0.11);
+    }
+    const ppn = includePpn ? Math.round(subtotal * 0.11) : 0;
     return { ppn, total: subtotal + ppn };
 }
 
@@ -1133,7 +1139,7 @@ else if(currentTab === "laptop"){
           <td>${f?`${rupiah(f.hak_bmn)} <small>(${Number(f.bmn_percent)}%)</small>`:"-"}</td>
           <td>${f?`${rupiah(f.ppn_amount)} <small>(${Number(f.ppn_percent)}%)</small>`:"-"}</td>
           <td>${f?rupiah(f.total_tagihan):'<span class="calc-empty">Belum diatur</span>'}</td>
-          <td>${row.include_ppn === true ? rupiah(invoice.ppn) : "-"}</td>
+          <td>${invoice.ppn > 0 ? rupiah(invoice.ppn) : "-"}</td>
           <td><strong>${rupiah(invoice.total)}</strong></td>
           <td>${rupiah(row.amount_paid||0)}</td>
           <td><button type="button" class="btn-small device-calc-btn" data-device-order="${row.id}"><i class="fa-solid fa-calculator"></i> ${f?"Edit":"Atur"}</button></td>

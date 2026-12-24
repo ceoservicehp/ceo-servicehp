@@ -52,6 +52,17 @@ function pdfRupiah(value) {
   return "Rp " + Number(value || 0).toLocaleString("id-ID");
 }
 
+function pdfShouldIncludePpn(data, subtotalBeforePpn) {
+  const explicitValue = data?.include_ppn;
+  if (explicitValue === true || explicitValue === "true" || explicitValue === 1 || explicitValue === "1") {
+    return true;
+  }
+
+  const dibayar = Number(data?.amount_paid || 0);
+  const ppn = Math.round(subtotalBeforePpn * 0.11);
+  return dibayar > 0 && dibayar === subtotalBeforePpn + ppn;
+}
+
 function pdfFormatDate(value, withTime = false) {
   if (!value) return "-";
   const d = new Date(value);
@@ -384,7 +395,8 @@ function pdfDrawSummary(pdf, y, data, subtotal) {
   const jasa      = Number(data.jasa || 0);
   const dibayar   = Number(data.amount_paid || 0);
   const subtotalBeforePpn = subtotal + transport + jasa;
-  const ppn       = data.include_ppn === true ? Math.round(subtotalBeforePpn * 0.11) : 0;
+  const includePpn = pdfShouldIncludePpn(data, subtotalBeforePpn);
+  const ppn       = includePpn ? Math.round(subtotalBeforePpn * 0.11) : 0;
   const grand     = subtotalBeforePpn + ppn;
   const remaining = grand - dibayar;
 
@@ -393,7 +405,7 @@ function pdfDrawSummary(pdf, y, data, subtotal) {
   rows.push({ label: "Subtotal", value: subtotal });
   if (transport > 0) rows.push({ label: "Transport", value: transport });
   if (jasa > 0)      rows.push({ label: "Jasa",      value: jasa });
-  if (data.include_ppn === true) rows.push({ label: "PPN 11%", value: ppn });
+  if (includePpn) rows.push({ label: "PPN 11%", value: ppn });
   if (dibayar > 0)   rows.push({ label: "Dibayar",   value: dibayar });
 
   let extraRow = null;

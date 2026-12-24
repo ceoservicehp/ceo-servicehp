@@ -1,5 +1,16 @@
 "use strict";
 
+function shouldIncludePpn(row, subtotalBeforePpn){
+    const explicitValue = row?.include_ppn;
+    if(explicitValue === true || explicitValue === "true" || explicitValue === 1 || explicitValue === "1"){
+        return true;
+    }
+
+    const dibayar = Number(row?.amount_paid || 0);
+    const ppn = Math.round(subtotalBeforePpn * 0.11);
+    return dibayar > 0 && dibayar === subtotalBeforePpn + ppn;
+}
+
 const client = window.supabaseClient;
 console.log("DAPUR JS VERSI BARU");
 
@@ -681,7 +692,7 @@ function renderTable(){
             Number(row.transport || 0) +
             Number(row.jasa || 0);
         const totalKeseluruhan = totalSebelumPpn
-            + (row.include_ppn === true ? Math.round(totalSebelumPpn * 0.11) : 0);
+            + (shouldIncludePpn(row, totalSebelumPpn) ? Math.round(totalSebelumPpn * 0.11) : 0);
 
 
         const tanggal = row.created_at
@@ -1091,7 +1102,8 @@ function initUI(){
         
         document.getElementById("edit-total").value =
         formatRupiahInput((data.total ?? 0).toString());;
-        document.getElementById("edit-include-ppn").checked = data.include_ppn === true;
+        document.getElementById("edit-include-ppn").checked =
+            shouldIncludePpn(data, Number(data.total || 0));
         /* ===== LOAD DATA TOP ===== */
         document.getElementById("edit-use-top").checked = data.use_top || false;
         document.getElementById("edit-top-days").value = data.top_days || 0;
