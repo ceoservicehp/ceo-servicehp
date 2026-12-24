@@ -32,7 +32,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const rules = {
     "admin-users.html": ["superadmin"],
-    "keuangan.html": ["superadmin"],
+    "keuangan.html": ["admin","superadmin"],
+    "kwitansi.html": ["admin","superadmin"],
     "produk.html": ["staff","admin","superadmin"],
     "dapur.html": ["staff","admin","superadmin"],
     "profile.html": ["staff","admin","superadmin"]

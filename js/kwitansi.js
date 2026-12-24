@@ -1,0 +1,357 @@
+"use strict";
+
+const client = window.supabaseClient;
+let serviceOrders = [];
+let currentUser = null;
+let activeReceipt = null;
+
+function rupiah(value){
+    return "Rp " + Number(value || 0).toLocaleString("id-ID");
+}
+
+function escapeHtml(value){
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[char]);
+}
+
+function invoiceTotal(order){
+    const subtotal = Number(order.total_sparepart || 0)
+        + Number(order.transport || 0)
+        + Number(order.jasa || 0);
+    const includePpn = order.include_ppn === true
+        || order.include_ppn === "true"
+        || order.include_ppn === 1
+        || order.include_ppn === "1";
+    const ppn = includePpn
+        || Number(order.amount_paid || 0) === subtotal + Math.round(subtotal * 0.11)
+        ? Math.round(subtotal * 0.11)
+        : 0;
+    return subtotal + ppn;
+}
+
+function getOrderParts(order){
+    try{
+        const parts = Array.isArray(order.sparepart)
+            ? order.sparepart
+            : JSON.parse(order.sparepart && order.sparepart !== "Tidak ada" ? order.sparepart : "[]");
+        return Array.isArray(parts) ? parts.map(part => String(part.nama || "").trim()).filter(Boolean) : [];
+    }catch(error){
+        console.error("Format detail service order tidak valid:", error);
+        return [];
+    }
+}
+
+function wordsUnderThousand(number){
+    const words = ["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+    if(number < 12) return words[number];
+    if(number < 20) return words[number - 10] + " belas";
+    if(number < 100) return words[Math.floor(number / 10)] + " puluh" + (number % 10 ? " " + words[number % 10] : "");
+    if(number < 200) return "seratus" + (number % 100 ? " " + wordsUnderThousand(number % 100) : "");
+    return words[Math.floor(number / 100)] + " ratus" + (number % 100 ? " " + wordsUnderThousand(number % 100) : "");
+}
+
+function terbilang(number){
+    const amount = Math.floor(Number(number));
+    if(!Number.isSafeInteger(amount) || amount < 0) return "";
+    if(amount === 0) return "nol rupiah";
+
+    const units = [
+        {value:1_000_000_000_000_000, label:"kuadriliun"},
+        {value:1_000_000_000_000, label:"triliun"},
+        {value:1_000_000_000, label:"miliar"},
+        {value:1_000_000, label:"juta"},
+        {value:1_000, label:"ribu"}
+    ];
+    let remaining = amount;
+    const segments = [];
+    for(const unit of units){
+        const count = Math.floor(remaining / unit.value);
+        if(count){
+            segments.push((unit.label === "ribu" && count === 1 ? "seribu" : wordsUnderThousand(count) + " " + unit.label));
+            remaining %= unit.value;
+        }
+    }
+    if(remaining) segments.push(wordsUnderThousand(remaining));
+    return segments.join(" ") + " rupiah";
+}
+
+function todayLocal(){
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+}
+
+function setStatus(message, success = false){
+    const status = document.getElementById("receiptStatus");
+    status.textContent = message;
+    status.classList.toggle("success", success);
+}
+
+function orderCustomerKey(order){
+    return `${String(order.nama || "").trim().toLowerCase()}|${String(order.phone || "").replace(/\D/g,"")}`;
+}
+
+function selectedOrders(){
+    const selectedIds = new Set(
+        Array.from(document.querySelectorAll(".order-check:checked")).map(input => String(input.value))
+    );
+    return serviceOrders.filter(order => selectedIds.has(String(order.id)));
+}
+
+function renderCustomerOptions(){
+    const select = document.getElementById("customerSelect");
+    const customerMap = new Map();
+    serviceOrders.forEach(order => {
+        const key = orderCustomerKey(order);
+        if(!customerMap.has(key)){
+            customerMap.set(key, {key, name:order.nama || "Pelanggan", phone:order.phone || ""});
+        }
+    });
+    const customers = Array.from(customerMap.values());
+    select.innerHTML = `<option value="">Pilih pelanggan</option>` + customers.map(customer =>
+        `<option value="${escapeHtml(customer.key)}">${escapeHtml(customer.name)}${customer.phone ? ` · ${escapeHtml(customer.phone)}` : ""}</option>`
+    ).join("");
+    select.disabled = false;
+    renderOrders();
+}
+
+function renderOrders(){
+    const customerKey = document.getElementById("customerSelect").value;
+    const rows = document.getElementById("orderRows");
+    const orders = serviceOrders.filter(order => orderCustomerKey(order) === customerKey);
+    if(!customerKey){
+        rows.innerHTML = `<tr><td colspan="4">Pilih pelanggan untuk melihat order selesai.</td></tr>`;
+        syncReceiptForm();
+        return;
+    }
+    if(!orders.length){
+        rows.innerHTML = `<tr><td colspan="4">Tidak ada order selesai untuk pelanggan ini.</td></tr>`;
+        syncReceiptForm();
+        return;
+    }
+
+    rows.innerHTML = orders.map(order => {
+        const parts = getOrderParts(order);
+        const label = [order.kategori_perangkat, order.tipe_model].filter(Boolean).join(" · ") || "Perangkat";
+        const details = parts.length ? parts.join(", ") : (order.problem || "-");
+        return `<tr>
+            <td><input class="order-check" type="checkbox" value="${escapeHtml(order.id)}" aria-label="Pilih ${escapeHtml(label)}"></td>
+            <td><strong>${escapeHtml(label)}</strong><small class="row-sub">${escapeHtml(order.nama || "")} · #${escapeHtml(order.id)}</small></td>
+            <td>${escapeHtml(details)}</td>
+            <td>${rupiah(invoiceTotal(order))}</td>
+        </tr>`;
+    }).join("");
+    rows.querySelectorAll(".order-check").forEach(input => input.addEventListener("change", syncReceiptForm));
+    syncReceiptForm();
+}
+
+function syncReceiptForm(){
+    const orders = selectedOrders();
+    const customerName = orders[0]?.nama || "";
+    const recipient = document.getElementById("recipientName");
+    const description = document.getElementById("serviceDescription");
+    const amount = document.getElementById("receiptAmount");
+    const currentDescription = orders.map(order => {
+        const device = [order.kategori_perangkat, order.tipe_model].filter(Boolean).join(" ");
+        const parts = getOrderParts(order);
+        const detail = parts.length ? parts.join(", ") : String(order.problem || "").trim();
+        return [device || `Unit service #${order.id}`, detail].filter(Boolean).join(" — ");
+    }).join("\n");
+
+    recipient.value = customerName;
+    description.value = currentDescription;
+    amount.value = orders.length ? String(orders.reduce((sum, order) => sum + invoiceTotal(order), 0)) : "";
+    updateAmountWords();
+    document.getElementById("createReceipt").disabled = orders.length === 0;
+}
+
+function updateAmountWords(){
+    const amount = Number(document.getElementById("receiptAmount").value);
+    document.getElementById("amountWords").textContent =
+        Number.isSafeInteger(amount) && amount > 0 ? terbilang(amount) : "-";
+}
+
+function formatReceiptNumber(receipt){
+    const year = String(receipt.receipt_date || receipt.created_at || todayLocal()).slice(0,4);
+    return `KWITANSI/CEO/${year}/${String(receipt.id).padStart(6,"0")}`;
+}
+
+function formatDate(value){
+    if(!value) return "-";
+    return new Date(`${String(value).slice(0,10)}T00:00:00`).toLocaleDateString("id-ID",{
+        day:"numeric",month:"long",year:"numeric"
+    });
+}
+
+function renderReceipt(receipt){
+    activeReceipt = receipt;
+    document.getElementById("previewNumber").textContent = formatReceiptNumber(receipt);
+    document.getElementById("previewRecipient").textContent = receipt.recipient_name;
+    document.getElementById("previewWords").textContent = receipt.amount_words;
+    document.getElementById("previewDescription").textContent = receipt.service_description;
+    document.getElementById("previewBank").textContent =
+        `${receipt.bank_name}\nNomor Rekening ${receipt.bank_account}\na.n ${receipt.bank_holder}`;
+    document.getElementById("previewDate").textContent = `Jakarta, ${formatDate(receipt.receipt_date)}`;
+    document.getElementById("previewIssuer").textContent = receipt.issuer_name || "CEO Part & Service";
+    document.getElementById("previewAmount").textContent = `${rupiah(receipt.amount)},-`;
+    document.getElementById("previewPanel").hidden = false;
+    document.getElementById("printReceipt").hidden = false;
+    document.getElementById("previewPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function createReceipt(){
+    const orders = selectedOrders();
+    const recipient = document.getElementById("recipientName").value.trim();
+    const issuerName = document.getElementById("issuerName").value.trim();
+    const description = document.getElementById("serviceDescription").value.trim();
+    const amount = Number(document.getElementById("receiptAmount").value);
+    const bankName = document.getElementById("bankName").value.trim();
+    const bankAccount = document.getElementById("bankAccount").value.trim();
+    const bankHolder = document.getElementById("bankHolder").value.trim();
+    const receiptDate = document.getElementById("receiptDate").value;
+
+    if(!orders.length) return setStatus("Pilih minimal satu order service.");
+    if(!recipient || !issuerName || !description || !receiptDate) return setStatus("Nama penerima, penandatangan, uraian pembayaran, dan tanggal wajib diisi.");
+    if(!Number.isSafeInteger(amount) || amount <= 0) return setStatus("Jumlah pembayaran harus berupa angka rupiah lebih dari nol.");
+    if(!bankName || !bankAccount || !bankHolder) return setStatus("Lengkapi nama bank, nomor rekening, dan nama pemilik rekening.");
+
+    const button = document.getElementById("createReceipt");
+    button.disabled = true;
+    setStatus("Menyimpan kwitansi...");
+    const snapshots = orders.map(order => ({
+        id:order.id,
+        nama:order.nama,
+        kategori_perangkat:order.kategori_perangkat,
+        tipe_model:order.tipe_model,
+        sparepart:order.sparepart,
+        problem:order.problem,
+        total_invoice:invoiceTotal(order)
+    }));
+    const {data,error} = await client.from("service_receipts").insert({
+        recipient_name:recipient,
+        service_description:description,
+        issuer_name:issuerName,
+        amount,
+        amount_words:terbilang(amount),
+        bank_name:bankName,
+        bank_account:bankAccount,
+        bank_holder:bankHolder,
+        receipt_date:receiptDate,
+        order_snapshots:snapshots,
+        created_by:currentUser.id
+    }).select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,created_at").single();
+
+    if(error){
+        console.error("Gagal menyimpan kwitansi:",error);
+        setStatus(`Gagal menyimpan kwitansi: ${error.message}`);
+        button.disabled = false;
+        return;
+    }
+
+    renderReceipt(data);
+    setStatus("Kwitansi tersimpan. Periksa pratinjau sebelum dicetak.",true);
+    await loadHistory();
+}
+
+async function loadHistory(){
+    const body = document.getElementById("receiptHistory");
+    const {data,error} = await client.from("service_receipts")
+        .select("id,recipient_name,amount,receipt_date,created_at")
+        .order("id",{ascending:false})
+        .limit(30);
+    if(error){
+        console.error("Gagal memuat riwayat kwitansi:",error);
+        body.innerHTML = `<tr><td colspan="5">Gagal memuat riwayat kwitansi.</td></tr>`;
+        return;
+    }
+    if(!data?.length){
+        body.innerHTML = `<tr><td colspan="5">Belum ada kwitansi.</td></tr>`;
+        return;
+    }
+    body.innerHTML = data.map(receipt => `<tr>
+        <td>${escapeHtml(formatReceiptNumber(receipt))}</td>
+        <td>${escapeHtml(formatDate(receipt.receipt_date))}</td>
+        <td>${escapeHtml(receipt.recipient_name)}</td>
+        <td>${rupiah(receipt.amount)}</td>
+        <td><button type="button" class="history-open" data-receipt-id="${escapeHtml(receipt.id)}">Buka / cetak</button></td>
+    </tr>`).join("");
+}
+
+async function openSavedReceipt(id){
+    const {data,error} = await client.from("service_receipts")
+        .select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,created_at")
+        .eq("id",id)
+        .single();
+    if(error){
+        console.error("Gagal membuka kwitansi:",error);
+        return setStatus(`Gagal membuka kwitansi: ${error.message}`);
+    }
+    renderReceipt(data);
+    setStatus("Kwitansi tersimpan dibuka untuk dicetak.",true);
+}
+
+document.addEventListener("DOMContentLoaded",async()=>{
+    if(!client){
+        setStatus("Koneksi database belum siap.");
+        return;
+    }
+    const {data:{user},error:userError} = await client.auth.getUser();
+    if(userError || !user){
+        window.location.href = "login.html";
+        return;
+    }
+    const {data:admin,error:adminError} = await client.from("admin_users")
+        .select("role,is_active").eq("user_id",user.id).maybeSingle();
+    if(adminError || !admin || !admin.is_active || !["admin","superadmin"].includes(admin.role)){
+        alert("Kwitansi hanya dapat dikelola oleh admin atau superadmin.");
+        window.location.href = "keuangan.html";
+        return;
+    }
+    currentUser = user;
+    const {data:profile,error:profileError} = await client.from("profiles").select("full_name").eq("id",user.id).maybeSingle();
+    if(profileError){
+        console.error("Gagal memuat nama penandatangan:",profileError);
+        setStatus(`Gagal memuat nama penandatangan: ${profileError.message}`);
+    }else{
+        document.getElementById("issuerName").value = profile?.full_name || "";
+    }
+
+    document.getElementById("receiptDate").value = todayLocal();
+    document.getElementById("customerSelect").addEventListener("change",renderOrders);
+    document.getElementById("receiptAmount").addEventListener("input",updateAmountWords);
+    document.getElementById("createReceipt").addEventListener("click",createReceipt);
+    document.getElementById("printReceipt").addEventListener("click",()=>window.print());
+    document.getElementById("receiptHistory").addEventListener("click",event=>{
+        const button = event.target.closest("[data-receipt-id]");
+        if(button) openSavedReceipt(button.dataset.receiptId);
+    });
+
+    const {data:orders,error:ordersError} = await client.from("service_orders")
+        .select("*").eq("status","selesai").order("tanggal_selesai",{ascending:false});
+    if(ordersError){
+        console.error("Gagal memuat order selesai:",ordersError);
+        document.getElementById("orderRows").innerHTML = `<tr><td colspan="4">Gagal memuat daftar order service.</td></tr>`;
+        setStatus(`Gagal memuat order service: ${ordersError.message}`);
+        return;
+    }
+    serviceOrders = orders || [];
+    const params = new URLSearchParams(window.location.search);
+    const requestedOrder = params.get("order_id");
+    renderCustomerOptions();
+    if(requestedOrder){
+        const order = serviceOrders.find(item => String(item.id) === requestedOrder);
+        if(order){
+            document.getElementById("customerSelect").value = orderCustomerKey(order);
+            renderOrders();
+            const checkbox = Array.from(document.querySelectorAll(".order-check"))
+                .find(input => input.value === String(order.id));
+            if(checkbox){
+                checkbox.checked = true;
+                syncReceiptForm();
+            }
+        }else{
+            setStatus("Order dari pintasan Dapur tidak ditemukan atau belum berstatus selesai.");
+        }
+    }
+    await loadHistory();
+});

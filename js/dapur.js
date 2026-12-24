@@ -66,6 +66,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ================= Permission ================= */
 function applyRolePermission(role){
+    currentAdminRole = role;
+    const receiptLink = document.getElementById("receiptNavLink");
+    if(receiptLink) receiptLink.style.display = role === "admin" || role === "superadmin" ? "flex" : "none";
 
     // STAFF tidak boleh hapus
     if(role === "staff"){
@@ -96,6 +99,7 @@ let ujangCapitalBalance = 0;
 let collaborationSettingsHistory = [];
 let activeServiceOrder = null;
 let detailModalInvoker = null;
+let currentAdminRole = "staff";
 
 function closeDetailModal(){
     const modal = document.getElementById("detailModal");
@@ -747,6 +751,11 @@ CEO Part & Service HP`
               <button class="detail-btn" data-id="${row.id}">
                 <i class="fa-solid fa-eye"></i> Detail
               </button>
+              ${
+                (currentAdminRole === "admin" || currentAdminRole === "superadmin") && row.status === "selesai"
+                  ? `<a href="kwitansi.html?order_id=${encodeURIComponent(row.id)}" class="receipt-btn"><i class="fa-solid fa-receipt"></i> Kwitansi</a>`
+                  : ""
+              }
             
               <a href="../nota.html?id=${row.id}" target="_blank" class="nota-btn">
                 <i class="fa-solid fa-file-invoice"></i> Nota

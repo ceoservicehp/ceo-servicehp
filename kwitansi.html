@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kwitansi Service — CEO Part & Service</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/kwitansi.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/role_guard.js"></script>
+  <script defer src="js/kwitansi.js?v=20261224-receipt-v1"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="keuangan.html">CEO PART & SERVICE <span>KWITANSI SERVICE</span></a>
+    <nav>
+      <a href="keuangan.html">Keuangan</a>
+      <a href="dapur.html">Dapur</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">DOKUMEN PEMBAYARAN · ADMIN</p>
+        <h1>Buat Kwitansi</h1>
+        <p>Pilih order service milik satu pelanggan. Nilai awal dijumlahkan dari order terpilih dan dapat disesuaikan sebelum disimpan.</p>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel selection-panel">
+        <h2>1. Pilih pelanggan dan unit</h2>
+        <label class="field">Pelanggan
+          <select id="customerSelect" disabled>
+            <option value="">Memuat pelanggan...</option>
+          </select>
+        </label>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pilih</th><th>Unit / model</th><th>Detail service</th><th>Total invoice</th></tr></thead>
+            <tbody id="orderRows"><tr><td colspan="4">Memuat order selesai...</td></tr></tbody>
+          </table>
+        </div>
+        <p class="hint">Order hanya dapat digabung jika nama pelanggannya sama. Setiap kwitansi menyimpan snapshot unit yang dipilih.</p>
+      </div>
+
+      <div class="panel form-panel">
+        <h2>2. Rincian kwitansi</h2>
+        <label class="field">Sudah terima dari
+          <input id="recipientName" type="text" autocomplete="off">
+        </label>
+        <label class="field">Nama penandatangan
+          <input id="issuerName" type="text" autocomplete="off">
+        </label>
+        <label class="field">Untuk pembayaran
+          <textarea id="serviceDescription" rows="3" placeholder="Otomatis dari unit yang dipilih"></textarea>
+        </label>
+        <label class="field">Jumlah diterima (Rp)
+          <input id="receiptAmount" type="number" min="1" step="1" inputmode="numeric">
+        </label>
+        <div class="amount-words"><span>Terbilang</span><strong id="amountWords">-</strong></div>
+        <div class="form-grid">
+          <label class="field">Tanggal
+            <input id="receiptDate" type="date">
+          </label>
+          <label class="field">Bank
+            <input id="bankName" type="text" placeholder="Contoh: Bank Central Asia (BCA)">
+          </label>
+          <label class="field">Nomor rekening
+            <input id="bankAccount" type="text" inputmode="numeric">
+          </label>
+          <label class="field">Atas nama
+            <input id="bankHolder" type="text">
+          </label>
+        </div>
+        <div class="actions">
+          <button id="createReceipt" type="button" class="primary" disabled>Simpan & Siapkan Cetak</button>
+          <button id="printReceipt" type="button" class="secondary" hidden>Cetak / Simpan PDF</button>
+        </div>
+        <p id="receiptStatus" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="previewPanel" class="receipt" hidden aria-label="Pratinjau kwitansi">
+      <div class="receipt-header">
+        <div><h2>CEO PART & SERVICE</h2><p>Cellular Engineering Officer</p><small>ITC Roxy Mas Lt.1 No.123 B<br>Jl. KH. Hasyim Ashari No.125, Jakarta Pusat 10150</small></div>
+        <div class="receipt-number"><strong>KWITANSI</strong><span id="previewNumber"></span></div>
+      </div>
+      <div class="receipt-body">
+        <div class="receipt-line"><span>Sudah terima dari</span><b id="previewRecipient"></b></div>
+        <div class="receipt-line"><span>Terbilang</span><b id="previewWords"></b></div>
+        <div class="receipt-line"><span>Untuk pembayaran</span><b id="previewDescription"></b></div>
+        <div class="receipt-line"><span>Rekening Bank</span><b id="previewBank"></b></div>
+        <div class="signature">
+          <span id="previewDate"></span>
+          <strong>CEO Part & Service,</strong>
+          <div class="signature-space"></div>
+          <b id="previewIssuer"></b>
+          <small>Engineering Officer</small>
+        </div>
+        <div class="amount-box"><strong>JUMLAH</strong><b id="previewAmount"></b></div>
+      </div>
+    </section>
+
+    <section class="panel history-panel">
+      <h2>Riwayat kwitansi</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Jumlah</th><th>Aksi</th></tr></thead>
+          <tbody id="receiptHistory"><tr><td colspan="5">Memuat riwayat...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
