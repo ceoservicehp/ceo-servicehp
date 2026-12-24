@@ -4,6 +4,9 @@ const client = window.supabaseClient;
 let serviceOrders = [];
 let currentUser = null;
 let activeReceipt = null;
+let editingReceiptId = null;
+let editingReceiptUnitsLocked = false;
+const receiptSelectFields = "id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at";
 
 function rupiah(value){
     return "Rp " + Number(value || 0).toLocaleString("id-ID");
@@ -32,6 +35,31 @@ function orderFinancials(order){
 
 function invoiceTotal(order){
     return orderFinancials(order).total;
+}
+
+function snapshotOrders(orders){
+    return orders.map(order => {
+        const financials = orderFinancials(order);
+        return {
+            id:order.id,
+            nama:order.nama,
+            kategori_perangkat:order.kategori_perangkat,
+            tipe_model:order.tipe_model,
+            sparepart:order.sparepart,
+            problem:order.problem,
+            subtotal:financials.subtotal,
+            ppn:financials.ppn,
+            total_invoice:financials.total
+        };
+    });
+}
+
+function describeOrders(orders){
+    return orders.map(order => {
+        const unit = [order.kategori_perangkat,order.tipe_model].filter(Boolean).join(" ");
+        const details = getOrderParts(order);
+        return [unit || `Unit service #${order.id}`,details.length ? details.join(", ") : order.problem || ""].filter(Boolean).join(" — ");
+    }).join("\n");
 }
 
 function getOrderParts(order){
@@ -150,7 +178,19 @@ function renderOrders(){
 }
 
 function syncReceiptForm(){
+    if(editingReceiptId && editingReceiptUnitsLocked){
+        document.getElementById("createReceipt").disabled = false;
+        return;
+    }
     const orders = selectedOrders();
+    if(editingReceiptId){
+        document.getElementById("receiptAmount").value = orders.length
+            ? String(orders.reduce((sum,order) => sum + invoiceTotal(order),0))
+            : "";
+        updateAmountWords();
+        document.getElementById("createReceipt").disabled = orders.length === 0;
+        return;
+    }
     const customerName = orders[0]?.nama || "";
     const recipient = document.getElementById("recipientName");
     const amount = document.getElementById("receiptAmount");
@@ -159,6 +199,49 @@ function syncReceiptForm(){
     amount.value = orders.length ? String(orders.reduce((sum, order) => sum + invoiceTotal(order), 0)) : "";
     updateAmountWords();
     document.getElementById("createReceipt").disabled = orders.length === 0;
+}
+
+function selectedBankName(){
+    const bank = document.getElementById("bankName").value;
+    return bank === "__other__"
+        ? document.getElementById("otherBankName").value.trim()
+        : bank;
+}
+
+function setBankName(name){
+    const select = document.getElementById("bankName");
+    const knownBank = Array.from(select.options).some(option => option.value === name);
+    select.value = knownBank ? name : "__other__";
+    const otherField = document.getElementById("otherBankName");
+    otherField.value = knownBank ? "" : name;
+    otherField.required = !knownBank;
+    document.getElementById("otherBankField").hidden = knownBank;
+}
+
+function setReceiptEditMode(receipt,unitsEditable){
+    editingReceiptId = receipt.id;
+    editingReceiptUnitsLocked = !unitsEditable;
+    document.getElementById("createReceipt").textContent = "Simpan Perubahan";
+    document.getElementById("createReceipt").disabled = unitsEditable && selectedOrders().length === 0;
+    document.getElementById("cancelReceiptEdit").hidden = false;
+    document.getElementById("customerSelect").disabled = editingReceiptUnitsLocked;
+    document.querySelectorAll(".order-check").forEach(input => { input.disabled = editingReceiptUnitsLocked; });
+}
+
+function clearReceiptEditMode(){
+    editingReceiptId = null;
+    editingReceiptUnitsLocked = false;
+    document.getElementById("createReceipt").textContent = "Simpan & Siapkan Cetak";
+    document.getElementById("cancelReceiptEdit").hidden = true;
+    document.getElementById("customerSelect").disabled = false;
+    document.querySelectorAll(".order-check").forEach(input => { input.disabled = false; });
+    syncReceiptForm();
+}
+
+function cancelReceiptEdit(){
+    if(!editingReceiptId) return;
+    clearReceiptEditMode();
+    setStatus("Edit kwitansi dibatalkan.");
 }
 
 function updateAmountWords(){
@@ -251,77 +334,93 @@ function renderReceipt(receipt){
 
 async function createReceipt(){
     const orders = selectedOrders();
+    const isEditing = Boolean(editingReceiptId);
     const recipient = document.getElementById("recipientName").value.trim();
     const issuerName = document.getElementById("issuerName").value.trim();
     const amount = Number(document.getElementById("receiptAmount").value);
-    const bankName = document.getElementById("bankName").value.trim();
+    const bankName = selectedBankName();
     const bankAccount = document.getElementById("bankAccount").value.trim();
     const bankHolder = document.getElementById("bankHolder").value.trim();
     const receiptDate = document.getElementById("receiptDate").value;
 
-    if(!orders.length) return setStatus("Pilih minimal satu order service.");
+    if(!isEditing && !orders.length) return setStatus("Pilih minimal satu order service.");
     if(!recipient || !issuerName || !receiptDate) return setStatus("Nama penerima, penandatangan, dan tanggal wajib diisi.");
     if(!Number.isSafeInteger(amount) || amount <= 0) return setStatus("Jumlah pembayaran harus berupa angka rupiah lebih dari nol.");
     if(!bankName || !bankAccount || !bankHolder) return setStatus("Lengkapi nama bank, nomor rekening, dan nama pemilik rekening.");
 
     const button = document.getElementById("createReceipt");
     button.disabled = true;
-    setStatus("Menyimpan kwitansi...");
-    const snapshots = orders.map(order => {
-        const financials = orderFinancials(order);
-        return {
-            id:order.id,
-            nama:order.nama,
-            kategori_perangkat:order.kategori_perangkat,
-            tipe_model:order.tipe_model,
-            sparepart:order.sparepart,
-            problem:order.problem,
-            subtotal:financials.subtotal,
-            ppn:financials.ppn,
-            total_invoice:financials.total
-        };
-    });
-    const {data,error} = await client.from("service_receipts").insert({
+    setStatus(isEditing ? "Menyimpan perubahan kwitansi..." : "Menyimpan kwitansi...");
+    const payload = {
         recipient_name:recipient,
-        service_description:orders.map(order => {
-            const unit = [order.kategori_perangkat,order.tipe_model].filter(Boolean).join(" ");
-            const details = getOrderParts(order);
-            return [unit || `Unit service #${order.id}`,details.length ? details.join(", ") : order.problem || ""].filter(Boolean).join(" — ");
-        }).join("\n"),
         issuer_name:issuerName,
         amount,
         amount_words:terbilang(amount),
         bank_name:bankName,
         bank_account:bankAccount,
         bank_holder:bankHolder,
-        receipt_date:receiptDate,
-        order_snapshots:snapshots,
-        created_by:currentUser.id
-    }).select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at").single();
+        receipt_date:receiptDate
+    };
+    let result;
+    if(isEditing){
+        if(!editingReceiptUnitsLocked){
+            if(!orders.length){
+                button.disabled = false;
+                return setStatus("Pilih minimal satu order service.");
+            }
+            payload.service_description = describeOrders(orders);
+            payload.order_snapshots = snapshotOrders(orders);
+        }
+        result = await client.from("service_receipts")
+            .update(payload)
+            .eq("id",editingReceiptId)
+            .select(receiptSelectFields)
+            .single();
+    }else{
+        payload.service_description = describeOrders(orders);
+        payload.order_snapshots = snapshotOrders(orders);
+        payload.created_by = currentUser.id;
+        result = await client.from("service_receipts").insert(payload)
+            .select(receiptSelectFields)
+            .single();
+    }
+    const {data,error} = result;
 
     if(error){
         console.error("Gagal menyimpan kwitansi:",error);
-        setStatus(`Gagal menyimpan kwitansi: ${error.message}`);
+        setStatus(`Gagal ${isEditing ? "memperbarui" : "menyimpan"} kwitansi: ${error.message}`);
         button.disabled = false;
         return;
     }
 
+    if(isEditing){
+        editingReceiptId = null;
+        editingReceiptUnitsLocked = false;
+        button.textContent = "Simpan & Siapkan Cetak";
+        button.disabled = selectedOrders().length === 0;
+        document.getElementById("cancelReceiptEdit").hidden = true;
+        document.getElementById("customerSelect").disabled = false;
+        document.querySelectorAll(".order-check").forEach(input => { input.disabled = false; });
+    }
     renderReceipt(data);
-    setStatus("Kwitansi tersimpan. Periksa pratinjau sebelum dicetak.",true);
+    setStatus(isEditing ? "Perubahan kwitansi tersimpan." : "Kwitansi tersimpan. Periksa pratinjau sebelum dicetak.",true);
     await loadHistory();
 }
 
 async function loadHistory(){
     const body = document.getElementById("receiptHistory");
+    const count = document.getElementById("historyCount");
     const {data,error} = await client.from("service_receipts")
         .select("id,recipient_name,amount,receipt_date,created_at")
         .order("id",{ascending:false})
         .limit(30);
     if(error){
         console.error("Gagal memuat riwayat kwitansi:",error);
+        count.textContent = "Gagal dimuat";
         body.innerHTML = `<tr><td colspan="5">Gagal memuat riwayat kwitansi.</td></tr>`;
         return;
     }
+    count.textContent = `${data?.length || 0} kwitansi`;
     if(!data?.length){
         body.innerHTML = `<tr><td colspan="5">Belum ada kwitansi.</td></tr>`;
         return;
@@ -331,13 +430,18 @@ async function loadHistory(){
         <td>${escapeHtml(formatDate(receipt.receipt_date))}</td>
         <td>${escapeHtml(receipt.recipient_name)}</td>
         <td>${rupiah(receipt.amount)}</td>
-        <td><button type="button" class="history-open" data-receipt-id="${escapeHtml(receipt.id)}">Buka / cetak</button></td>
+        <td class="history-actions">
+            <button type="button" data-receipt-action="open" data-receipt-id="${escapeHtml(receipt.id)}">Buka</button>
+            <button type="button" data-receipt-action="edit" data-receipt-id="${escapeHtml(receipt.id)}">Edit</button>
+            <button type="button" class="danger" data-receipt-action="delete" data-receipt-id="${escapeHtml(receipt.id)}">Hapus</button>
+        </td>
     </tr>`).join("");
 }
 
 async function openSavedReceipt(id){
+    if(editingReceiptId) clearReceiptEditMode();
     const {data,error} = await client.from("service_receipts")
-        .select("id,recipient_name,service_description,issuer_name,amount,amount_words,bank_name,bank_account,bank_holder,receipt_date,order_snapshots,company_name,company_address,company_phone,company_email,verification_token,created_at")
+        .select(receiptSelectFields)
         .eq("id",id)
         .single();
     if(error){
@@ -346,6 +450,66 @@ async function openSavedReceipt(id){
     }
     renderReceipt(data);
     setStatus("Kwitansi tersimpan dibuka untuk dicetak.",true);
+}
+
+async function editSavedReceipt(id){
+    if(editingReceiptId) clearReceiptEditMode();
+    const {data,error} = await client.from("service_receipts")
+        .select(receiptSelectFields)
+        .eq("id",id)
+        .single();
+    if(error){
+        console.error("Gagal memuat kwitansi untuk diedit:",error);
+        return setStatus(`Gagal memuat kwitansi untuk diedit: ${error.message}`);
+    }
+
+    const snapshotIds = (Array.isArray(data.order_snapshots) ? data.order_snapshots : []).map(snapshot => String(snapshot.id));
+    const matchingOrders = serviceOrders.filter(order => snapshotIds.includes(String(order.id)));
+    const unitsEditable = snapshotIds.length > 0 && matchingOrders.length === snapshotIds.length;
+    document.querySelectorAll(".order-check").forEach(input => { input.checked = false; });
+    document.getElementById("customerSelect").value = "";
+    if(unitsEditable){
+        document.getElementById("customerSelect").value = orderCustomerKey(matchingOrders[0]);
+        renderOrders();
+        const selectedIds = new Set(snapshotIds);
+        document.querySelectorAll(".order-check").forEach(input => {
+            input.checked = selectedIds.has(String(input.value));
+        });
+    }else{
+        renderOrders();
+    }
+
+    document.getElementById("recipientName").value = data.recipient_name || "";
+    document.getElementById("issuerName").value = data.issuer_name || "";
+    document.getElementById("receiptAmount").value = String(data.amount || "");
+    document.getElementById("receiptDate").value = String(data.receipt_date || "").slice(0,10);
+    setBankName(data.bank_name || "");
+    document.getElementById("bankAccount").value = data.bank_account || "";
+    document.getElementById("bankHolder").value = data.bank_holder || "";
+    updateAmountWords();
+    setReceiptEditMode(data,unitsEditable);
+    renderReceipt(data);
+    setStatus(unitsEditable
+        ? `Mengedit kwitansi ${formatReceiptNumber(data)}. Unit dapat disesuaikan dari daftar order.`
+        : `Mengedit kwitansi ${formatReceiptNumber(data)}. Order sumber tidak tersedia; snapshot unit dipertahankan.`,true);
+    document.querySelector(".form-panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function deleteReceipt(id){
+    if(!confirm("Hapus kwitansi ini secara permanen? Tindakan ini tidak dapat dibatalkan.")) return;
+    const {error} = await client.from("service_receipts").delete().eq("id",id);
+    if(error){
+        console.error("Gagal menghapus kwitansi:",error);
+        return setStatus(`Gagal menghapus kwitansi: ${error.message}`);
+    }
+    if(String(activeReceipt?.id) === String(id)){
+        activeReceipt = null;
+        document.getElementById("previewPanel").hidden = true;
+        document.getElementById("printReceipt").hidden = true;
+    }
+    if(String(editingReceiptId) === String(id)) clearReceiptEditMode();
+    setStatus("Kwitansi berhasil dihapus.",true);
+    await loadHistory();
 }
 
 document.addEventListener("DOMContentLoaded",async()=>{
@@ -378,10 +542,23 @@ document.addEventListener("DOMContentLoaded",async()=>{
     document.getElementById("customerSelect").addEventListener("change",renderOrders);
     document.getElementById("receiptAmount").addEventListener("input",updateAmountWords);
     document.getElementById("createReceipt").addEventListener("click",createReceipt);
+    document.getElementById("cancelReceiptEdit").addEventListener("click",cancelReceiptEdit);
+    document.getElementById("bankName").addEventListener("change",event=>{
+        const isOther = event.target.value === "__other__";
+        const field = document.getElementById("otherBankField");
+        const input = document.getElementById("otherBankName");
+        field.hidden = !isOther;
+        input.required = isOther;
+        if(isOther) input.focus();
+    });
     document.getElementById("printReceipt").addEventListener("click",()=>window.print());
     document.getElementById("receiptHistory").addEventListener("click",event=>{
-        const button = event.target.closest("[data-receipt-id]");
-        if(button) openSavedReceipt(button.dataset.receiptId);
+        const button = event.target.closest("[data-receipt-action]");
+        if(!button) return;
+        const id = button.dataset.receiptId;
+        if(button.dataset.receiptAction === "open") openSavedReceipt(id);
+        else if(button.dataset.receiptAction === "edit") editSavedReceipt(id);
+        else if(button.dataset.receiptAction === "delete") deleteReceipt(id);
     });
 
     const {data:orders,error:ordersError} = await client.from("service_orders")

@@ -7,12 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-layout-v3">
+  <link rel="stylesheet" href="css/kwitansi.css?v=20261224-admin-v4">
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/role_guard.js"></script>
-  <script defer src="js/kwitansi.js?v=20261224-layout-v3"></script>
+  <script defer src="js/kwitansi.js?v=20261224-admin-v4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -67,7 +67,27 @@
             <input id="receiptDate" type="date">
           </label>
           <label class="field">Bank
-            <input id="bankName" type="text" placeholder="Contoh: Bank Central Asia (BCA)">
+            <select id="bankName" required>
+              <option value="">Pilih bank</option>
+              <option value="BCA">BCA</option>
+              <option value="Bank Mandiri">Bank Mandiri</option>
+              <option value="BNI">BNI</option>
+              <option value="BRI">BRI</option>
+              <option value="BSI">Bank Syariah Indonesia (BSI)</option>
+              <option value="BTN">BTN</option>
+              <option value="CIMB Niaga">CIMB Niaga</option>
+              <option value="PermataBank">PermataBank</option>
+              <option value="Danamon">Danamon</option>
+              <option value="Bank Mega">Bank Mega</option>
+              <option value="Maybank Indonesia">Maybank Indonesia</option>
+              <option value="OCBC">OCBC</option>
+              <option value="Bank Jago">Bank Jago</option>
+              <option value="Jenius">Jenius</option>
+              <option value="__other__">Bank lainnya...</option>
+            </select>
+          </label>
+          <label class="field" id="otherBankField" hidden>Nama bank lainnya
+            <input id="otherBankName" type="text" autocomplete="off">
           </label>
           <label class="field">Nomor rekening
             <input id="bankAccount" type="text" inputmode="numeric">
@@ -78,6 +98,7 @@
         </div>
         <div class="actions">
           <button id="createReceipt" type="button" class="primary" disabled>Simpan & Siapkan Cetak</button>
+          <button id="cancelReceiptEdit" type="button" class="secondary" hidden>Batal Edit</button>
           <button id="printReceipt" type="button" class="secondary" hidden>Cetak / Simpan PDF</button>
         </div>
         <p id="receiptStatus" class="status" role="status" aria-live="polite"></p>
@@ -87,10 +108,10 @@
     <section id="previewPanel" class="receipt" hidden aria-label="Pratinjau kwitansi">
       <div class="receipt-letterhead">
         <div class="receipt-brand">
-          <img src="images/logo.png" alt="Logo CEO Part & Service">
+          <strong>CEO PART &amp; SERVICE</strong>
+          <span>Cellular Engineering Officer</span>
         </div>
         <address class="company-contact">
-          <strong>CEO PART & SERVICE</strong>
           <span>ITC Roxy Mas Lt.1 No.123 B</span>
           <span>Jl. KH. Hasyim Ashari No.125, RW.8, Cideng, Kecamatan Gambir, Jakarta Pusat 10150</span>
           <span>Telp. 0813-889-2098</span>
@@ -137,10 +158,16 @@
     </section>
 
     <section class="panel history-panel">
-      <h2>Riwayat kwitansi</h2>
+      <div class="history-heading">
+        <div>
+          <h2>Riwayat kwitansi</h2>
+          <p>Kwitansi tersimpan dapat dibuka, diedit, atau dihapus oleh admin.</p>
+        </div>
+        <span id="historyCount" class="history-count">Memuat...</span>
+      </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Jumlah</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Jumlah</th><th>Kelola</th></tr></thead>
           <tbody id="receiptHistory"><tr><td colspan="5">Memuat riwayat...</td></tr></tbody>
         </table>
       </div>

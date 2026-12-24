@@ -8,6 +8,8 @@ body{margin:0;line-height:1.55}
 .intro{margin-bottom:20px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;color:#00aeb3;margin:0 0 7px}.intro h1{margin:0;color:#1f6f78;font-size:30px}.intro p:last-child{max-width:760px;margin:8px 0 0;color:#66767c;font-size:14px}
 .workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.85fr);gap:18px;align-items:start}
 .panel{background:#fff;border:1px solid #dfe8eb;border-radius:14px;padding:20px;box-shadow:0 8px 26px rgba(27,65,75,.045);margin-bottom:18px}
+.panel{transition:transform .2s ease,box-shadow .2s ease;animation:rise-in .42s ease both}
+.selection-panel{animation-delay:.06s}.form-panel{animation-delay:.13s}.history-panel{animation-delay:.2s}
 .panel h2{font-size:17px;color:#1f6f78;margin:0 0 16px}
 .field{display:grid;gap:6px;color:#58696f;font-size:12px;font-weight:700;margin-bottom:13px}
 input,select,textarea{width:100%;border:1px solid #d5e0e4;border-radius:8px;padding:10px 11px;font:inherit;color:#26383e;background:#fff}
@@ -23,19 +25,27 @@ td:last-child{white-space:nowrap}
 .amount-words{border-radius:9px;background:#eff7f8;padding:11px 12px;margin:2px 0 14px;font-size:12px}
 .amount-words span{display:block;color:#60747a}.amount-words strong{display:block;color:#26383e;margin-top:3px}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:7px}
-button{border:0;border-radius:8px;padding:11px 14px;font:inherit;font-weight:750;cursor:pointer}
+button{border:0;border-radius:8px;padding:11px 14px;font:inherit;font-weight:750;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}
+button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 5px 13px rgba(27,65,75,.12)}
 button:disabled{opacity:.5;cursor:not-allowed}
 button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f5;color:#1f6f78}
 .status{min-height:20px;margin:10px 0 0;color:#a23a3a;font-size:12px}.status.success{color:#238248}
 .history-panel{margin-top:0}
-.history-panel button{padding:7px 10px;background:#e8f4f5;color:#1f6f78;font-size:11px}
+.history-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:15px}
+.history-heading h2{margin:0}
+.history-heading p{margin:4px 0 0;color:#718087;font-size:11px}
+.history-count{padding:6px 10px;border-radius:999px;background:#eff7f8;color:#1f6f78;font-size:11px;font-weight:750;white-space:nowrap}
+.history-actions{display:flex;gap:5px;flex-wrap:wrap}
+.history-panel .history-actions button{padding:7px 9px;background:#e8f4f5;color:#1f6f78;font-size:10px}
+.history-panel .history-actions button.danger{background:#fff0f0;color:#a52c35}
+.history-actions button:hover{filter:brightness(.97)}
 .row-sub{display:block;color:#718087;font-size:10px;font-weight:400;margin-top:3px}
 .receipt{max-width:900px;margin:24px auto;background:#fff;border:1px solid #222;padding:30px 36px;box-shadow:0 8px 26px rgba(27,65,75,.05);color:#20292c}
 .receipt-letterhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.85fr);gap:24px;align-items:start;padding-bottom:16px;border-bottom:3px double #1f6f78}
-.receipt-brand{display:flex;align-items:center;justify-content:flex-start;min-height:100px}
-.receipt-brand img{width:74px;height:74px;object-fit:contain}
+.receipt-brand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:100px;color:#1f6f78}
+.receipt-brand strong{font-size:23px;line-height:1.15;letter-spacing:.035em}
+.receipt-brand span{margin-top:4px;font-size:11px;letter-spacing:.08em}
 .company-contact{display:grid;gap:3px;text-align:right;font-size:10px;font-style:normal;line-height:1.45;color:#45565b}
-.company-contact strong{font-size:11px;color:#1f6f78}
 .receipt-title{text-align:center;padding:15px 0 18px}
 .receipt-title h3{margin:0;color:#1f6f78;font-size:22px;letter-spacing:.15em;text-decoration:underline}
 .receipt-title span{display:block;margin-top:4px;font-size:12px;font-weight:700;letter-spacing:.04em}
@@ -63,5 +73,12 @@ button.primary{background:#1f6f78;color:white}button.secondary{background:#e8f4f
 .signature{width:250px;justify-self:end;display:grid;gap:3px;text-align:center;font-size:12px}
 .signature-space{height:56px}.signature small{color:#58696f}
 [hidden]{display:none!important}
-@media(max-width:850px){.workspace{grid-template-columns:1fr}.page{margin:20px auto}.receipt{padding:22px}.receipt-letterhead{grid-template-columns:1fr;gap:10px}.receipt-brand{justify-content:center;min-height:80px}.receipt-brand img{width:60px;height:60px}.company-contact{text-align:center}.receipt-title h3{font-size:19px}.receipt-footer{grid-template-columns:1fr 1fr;gap:12px}.signature{width:100%}}
-@media print{@page{size:A4 portrait;margin:12mm}body{background:#fff}.topbar,.page>.intro,.workspace,.history-panel{display:none!important}.page{max-width:none;padding:0;margin:0}.receipt{display:block!important;max-width:none;margin:0;padding:12px 14px;box-shadow:none;border:1px solid #222;min-height:270mm}.receipt-letterhead{grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:18px;padding-bottom:12px}.receipt-brand{justify-content:flex-start;min-height:82px}.receipt-brand img{width:64px;height:64px}.company-contact{font-size:9px;text-align:right}.receipt-title{padding:12px 0 15px}.receipt-content{padding-top:0}.receipt-intro{margin-bottom:17px}.receipt-items{font-size:10px}.receipt-items th,.receipt-items td{padding:7px}.receipt-bank{margin:9px 0}.receipt-totals{margin-top:10px}.receipt-totals>div{padding:4px 0}.receipt-footer{margin-top:20px;min-height:135px}.verification-qr{width:108px;height:108px}.signature-space{height:52px}}
+@keyframes rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.intro{animation:rise-in .38s ease both}
+.receipt:not([hidden]){animation:receipt-enter .35s ease both}
+@keyframes receipt-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.page{margin:20px auto}.receipt{padding:22px}.receipt-letterhead{grid-template-columns:1fr;gap:10px}.receipt-brand{align-items:center;min-height:80px}.receipt-brand strong{font-size:20px}.company-contact{text-align:center}.receipt-title h3{font-size:19px}.receipt-footer{grid-template-columns:1fr 1fr;gap:12px}.signature{width:100%}}
+@media print{@page{size:A4 portrait;margin:12mm}body{background:#fff}.topbar,.page>.intro,.workspace,.history-panel{display:none!important}.page{max-width:none;padding:0;margin:0}.receipt{display:block!important;max-width:none;margin:0;padding:12px 14px;box-shadow:none;border:1px solid #222;min-height:270mm}.receipt-letterhead{grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);gap:18px;padding-bottom:12px}.receipt-brand{align-items:flex-start;justify-content:center;min-height:82px}.receipt-brand strong{font-size:22px}.receipt-brand span{font-size:10px}.company-contact{font-size:9px;text-align:right}.receipt-title{padding:12px 0 15px}.receipt-content{padding-top:0}.receipt-intro{margin-bottom:17px}.receipt-items{font-size:10px}.receipt-items th,.receipt-items td{padding:7px}.receipt-bank{margin:9px 0}.receipt-totals{margin-top:10px}.receipt-totals>div{padding:4px 0}.receipt-footer{margin-top:20px;min-height:135px}.verification-qr{width:108px;height:108px}.signature-space{height:52px}}
+@media(max-width:620px){.topbar{padding:12px 16px;flex-wrap:wrap;gap:12px}.topbar nav{gap:12px}.page{padding:0 14px}.panel{padding:16px}.form-grid{grid-template-columns:1fr}.history-heading{align-items:flex-start}.history-actions{min-width:170px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media print{.receipt,.receipt *{animation:none!important;transition:none!important}}
