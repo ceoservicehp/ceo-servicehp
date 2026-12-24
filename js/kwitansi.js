@@ -446,9 +446,10 @@ function downloadReceiptPdf(){
         });
 
         let summaryY = pdf.lastAutoTable.finalY + 6;
-        const totalRows = 3;
-        const summaryHeight = Math.max(20,(totalRows - 1) * 5.2 + 6.5);
-        if(summaryY + summaryHeight + 54 > footerY - 4){
+        const summaryHeight = 27;
+        const signatureGap = 8;
+        const signatureCardHeight = 56;
+        if(summaryY + summaryHeight + signatureGap + signatureCardHeight > footerY - 4){
             pdf.addPage();
             summaryY = 18;
         }
@@ -485,35 +486,48 @@ function downloadReceiptPdf(){
         totalY += 6;
         addTotal("Total pembayaran",rupiah(total),true);
 
-        const signY = Math.max(summaryY + summaryHeight, totalY) + 9;
+        const signY = Math.max(summaryY + summaryHeight, totalY) + signatureGap;
+        pdf.setDrawColor(220,229,232);
+        pdf.setLineWidth(0.35);
+        pdf.roundedRect(margin,signY,contentWidth,signatureCardHeight,3,3,"S");
+        pdf.line(pageWidth / 2,signY + 4,pageWidth / 2,signY + signatureCardHeight - 4);
+
         const qrCanvas = document.querySelector("#verificationQr canvas");
         if(qrCanvas){
-            pdf.addImage(qrCanvas.toDataURL("image/png"),"PNG",margin + 10,signY,28,28);
-            pdf.setFont("helvetica","normal");
-            pdf.setFontSize(7);
-            pdf.setTextColor(49,91,97);
-            pdf.text("Scan untuk verifikasi keaslian",margin + 24,signY + 32,{align:"center"});
+            pdf.addImage(qrCanvas.toDataURL("image/png"),"PNG",margin + 10,signY + 4,28,28);
         }else{
             pdf.setFont("helvetica","normal");
             pdf.setFontSize(7);
             pdf.setTextColor(110,110,110);
-            pdf.text("QR verifikasi tidak tersedia",margin + 24,signY + 8,{align:"center"});
+            pdf.text("QR verifikasi tidak tersedia",margin + 8,signY + 17);
         }
-
-        const signatureX = pageWidth - margin - 65;
-        const signatureCenter = signatureX + 32.5;
-        pdf.setFont("helvetica","normal");
-        pdf.setFontSize(8);
-        pdf.setTextColor(40,50,54);
-        pdf.text(`Jakarta, ${formatDate(activeReceipt.receipt_date)}`,signatureCenter,signY,{align:"center"});
         pdf.setFont("helvetica","bold");
-        pdf.text("CEO Part & Service",signatureCenter,signY + 6,{align:"center"});
-        pdf.setDrawColor(90,100,103);
-        pdf.line(signatureX,signY + 34,signatureX + 65,signY + 34);
-        pdf.text(activeReceipt.issuer_name || "CEO Part & Service",signatureCenter,signY + 39,{align:"center"});
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(31,111,120);
+        pdf.text("Scan untuk Verifikasi",margin + 7,signY + 39);
         pdf.setFont("helvetica","normal");
-        pdf.setFontSize(7);
-        pdf.text("Engineering Officer",signatureCenter,signY + 44,{align:"center"});
+        pdf.setFontSize(7.5);
+        pdf.setTextColor(95,105,109);
+        pdf.text("Validasi keaslian kwitansi",margin + 7,signY + 44);
+
+        const signatureCenter = (pageWidth / 2 + pageWidth - margin) / 2;
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(9);
+        pdf.setTextColor(40,50,54);
+        pdf.text("Hormat Kami,",signatureCenter,signY + 8,{align:"center"});
+        pdf.setFontSize(8);
+        pdf.setTextColor(95,105,109);
+        pdf.text(`Jakarta, ${formatDate(activeReceipt.receipt_date)}`,signatureCenter,signY + 15,{align:"center"});
+        pdf.setDrawColor(90,100,103);
+        pdf.line(signatureCenter - 32.5,signY + 31,signatureCenter + 32.5,signY + 31);
+        pdf.setFont("helvetica","bold");
+        pdf.setFontSize(12);
+        pdf.setTextColor(31,111,120);
+        pdf.text(activeReceipt.issuer_name || "CEO Part & Service",signatureCenter,signY + 38,{align:"center"});
+        pdf.setFont("helvetica","italic");
+        pdf.setFontSize(8);
+        pdf.setTextColor(95,105,109);
+        pdf.text("Cellular Engineering Officer",signatureCenter,signY + 44,{align:"center"});
 
         const pageCount = pdf.internal.getNumberOfPages();
         for(let page = 1;page <= pageCount;page++){
